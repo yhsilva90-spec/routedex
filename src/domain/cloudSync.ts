@@ -3,7 +3,7 @@ import type { ProgressState } from './types';
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 const url = env.VITE_SUPABASE_URL?.replace(/\/$/, '');
-const anonKey = env.VITE_SUPABASE_ANON_KEY;
+const anonKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY;
 
 export const cloudSyncEnabled = Boolean(url && anonKey);
 export const syncCodeStorageKey = 'routedex.syncCode';
