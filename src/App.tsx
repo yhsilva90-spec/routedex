@@ -48,6 +48,7 @@ function loadInitialThemePreference(): ThemePreference {
 
 function App() {
   const [tab, setTab] = useState<Tab>('locations');
+  const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [prefersDark, setPrefersDark] = useState<boolean>(() => Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
   const [themePreference, setThemePreference] = useState<ThemePreference>(loadInitialThemePreference);
   const theme: ThemeMode = resolveTheme(themePreference, prefersDark);
@@ -239,7 +240,20 @@ function App() {
 
         <main className="main-content">
           <div className="page-intro">
-            <div><div className="eyebrow">{tab === 'locations' ? (theme === 'dark' ? 'ATLAS TEMPORAL · DIALGA' : 'ATLAS ESPACIAL · PALKIA') : 'CADERNETA DE PROGRESSO'}</div><h1>{tabTitle(tab)}</h1><p>{tabDescription(tab)}</p></div>
+            {tab === 'locations' ? (
+              <div className="locations-header-meta">
+                <div className="view-mode-switch" role="group" aria-label="Modo de visualização das localizações">
+                  <button type="button" data-testid="view-mode-map" className={`view-mode-btn ${viewMode === 'map' ? 'active' : ''}`} aria-pressed={viewMode === 'map'} onClick={() => setViewMode('map')}><MapIcon size={14} /> Mapa</button>
+                  <button type="button" data-testid="view-mode-list" className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><LayoutList size={14} /> Lista</button>
+                </div>
+                <div className="locations-subbar-meta">
+                  <div className="location-count">{locations.length} localidades · checks compartilhados globalmente</div>
+                  <div className="time-legend"><span><Sunrise size={13} /> manhã</span><span><Sun size={13} /> dia</span><span><Moon size={13} /> noite</span><span><CircleHelp size={13} /> não confirmado</span></div>
+                </div>
+              </div>
+            ) : (
+              <div><div className="eyebrow">CADERNETA DE PROGRESSO</div><h1>{tabTitle(tab)}</h1><p>{tabDescription(tab)}</p></div>
+            )}
             <div className="summary-pills">
               <SummaryPill label="Sinnoh" value={`${sinnohCaught}/${region.dexTotal}`} percent={Math.round((sinnohCaught / region.dexTotal) * 100)} />
               <SummaryPill label="Liga" value={`${gymDone + eliteFourDone}/12`} percent={Math.round(((gymDone + eliteFourDone) / 12) * 100)} />
@@ -247,7 +261,7 @@ function App() {
               <SummaryPill label="TMs" value={`${tmDone}/${tms.length}`} percent={Math.round((tmDone / tms.length) * 100)} />
             </div>
           </div>
-          {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter }} />}
+          {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter, viewMode }} />}
           {tab === 'sinnoh' && <DexView items={region.regionalPokemon} progress={progress} onToggle={toggleEncounter} title="Sinnoh" />}
           {tab === 'national' && <DexView items={pokemon} progress={progress} onToggle={toggleEncounter} title="National" />}
           {tab === 'league' && <LeagueView progress={progress} onToggle={toggleLeagueTask} />}
@@ -280,9 +294,8 @@ function SummaryPill({ label, value, percent = 0 }: { label: string; value: stri
   return <div className="summary-pill"><span>{label}</span><strong>{value}</strong><div className="summary-pill-bar"><i style={{ width: `${percent}%` }} /></div></div>;
 }
 
-function LocationsView(props: { query: string; setQuery: (value: string) => void; version: VersionFilter; setVersion: (value: VersionFilter) => void; time: TimeFilter; setTime: (value: TimeFilter) => void; status: 'all' | 'open' | 'complete'; setStatus: (value: 'all' | 'open' | 'complete') => void; expanded: string | null; setExpanded: (value: string | null) => void; progress: ProgressState; theme: ThemeMode; toggleEncounter: (encounter: Encounter) => void }) {
-  const { query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter } = props;
-  const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+function LocationsView(props: { query: string; setQuery: (value: string) => void; version: VersionFilter; setVersion: (value: VersionFilter) => void; time: TimeFilter; setTime: (value: TimeFilter) => void; status: 'all' | 'open' | 'complete'; setStatus: (value: 'all' | 'open' | 'complete') => void; expanded: string | null; setExpanded: (value: string | null) => void; progress: ProgressState; theme: ThemeMode; toggleEncounter: (encounter: Encounter) => void; viewMode: 'map' | 'list' }) {
+  const { query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter, viewMode } = props;
   const [closing, setClosing] = useState<string | null>(null);
   const [locationColumns, setLocationColumns] = useState(() => getLocationGridColumns(window.innerWidth));
   useEffect(() => {
@@ -338,16 +351,6 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
 
   return <>
     {viewMode === 'list' && toolbarEl}
-    <div className="locations-subbar">
-      <div className="locations-subbar-meta">
-        <div className="location-count">{visibleLocations.length} localidades · checks compartilhados globalmente</div>
-        <div className="time-legend"><span><Sunrise size={13} /> manhã</span><span><Sun size={13} /> dia</span><span><Moon size={13} /> noite</span><span><CircleHelp size={13} /> não confirmado</span></div>
-      </div>
-      <div className="view-mode-switch" role="group" aria-label="Modo de visualização das localizações">
-        <button type="button" data-testid="view-mode-map" className={`view-mode-btn ${viewMode === 'map' ? 'active' : ''}`} aria-pressed={viewMode === 'map'} onClick={() => setViewMode('map')}><MapIcon size={14} /> Mapa</button>
-        <button type="button" data-testid="view-mode-list" className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><LayoutList size={14} /> Lista</button>
-      </div>
-    </div>
     {viewMode === 'map' ? (
       <div className="map-workspace">
         <SinnohMap
