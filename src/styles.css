@@ -3004,3 +3004,101 @@ h1 {
 
 
 
+
+/* ===== Pokémon vivid layer: Poké Ball red, Pikachu yellow, Water blue, Grass green ===== */
+:root, :root[data-theme="light"] {
+  --chrome-topbar: linear-gradient(90deg, #ee1515 0%, #ff4d3d 55%, #ffcb05 100%);
+  --chrome-sidebar: #fff8e1;
+  --chrome-sidebar-hero: #ffe9a8;
+  --chrome-border: #3b4cca;
+  --chrome-text: #1b1f4b;
+  --chrome-subtitle: #d81b1b;
+  --chrome-accent: #ee1515;
+  --chrome-hover-bg: rgba(59, 76, 202, 0.1);
+  --chrome-hover-border: rgba(59, 76, 202, 0.35);
+  --chrome-active-bg: linear-gradient(135deg, #3b4cca, #5b6dff);
+  --chrome-active-border: #2a37a0;
+  --chrome-active-shadow: 0 3px 10px rgba(59, 76, 202, 0.4);
+  --chrome-brand-bg: linear-gradient(145deg, #ff3b30, #ee1515 50%, #b50f0f);
+  --chrome-brand-border: #7a0a0a;
+  --chrome-btn-bg: #fff3c4;
+  --chrome-btn-hover-bg: #ffe066;
+  --chrome-btn-hover-text: #7a0a0a;
+  --chrome-bar-fill: linear-gradient(90deg, #ee1515, #ffcb05);
+  --surface-page: #dff1ff;
+  --surface-workspace: #eef8ff;
+  --surface-atmosphere: radial-gradient(720px 360px at 88% 0%, rgba(255, 203, 5, 0.3), transparent 70%), radial-gradient(560px 300px at 10% 0%, rgba(238, 21, 21, 0.14), transparent 70%), radial-gradient(600px 400px at 50% 100%, rgba(59, 76, 202, 0.14), transparent 70%);
+  --surface-card: #ffffff;
+  --surface-card-alt: #fffbea;
+  --surface-subtle: #e4efff;
+  --surface-hover: #fff1b8;
+  --surface-selected: #ffe27a;
+  --surface-done: #c9f7dc;
+  --surface-done-strong: #a4efc4;
+  --border-card: rgba(59, 76, 202, 0.3);
+  --border-accent: #ee1515;
+  --border-strong: #2a37a0;
+  --text-primary: #1b1f4b;
+  --text-eyebrow: #d81b1b;
+  --accent-gold: #ee1515;
+  --accent-soft-bg: #ffe0dc;
+  --accent-soft-text: #a80f0f;
+  --btn-active-bg: #3b4cca;
+  --btn-active-border: #2a37a0;
+  --btn-active-subtext: #ffe680;
+  --progress-fill: linear-gradient(90deg, #ee1515, #ffcb05, #2fc46d);
+  --check-done-bg: #1fb866;
+  --shadow-card: 0 3px 0 rgba(59, 76, 202, 0.18), 0 4px 14px rgba(59, 76, 202, 0.1);
+  --shadow-hover: 0 5px 0 rgba(238, 21, 21, 0.25), 0 10px 22px rgba(59, 76, 202, 0.18);
+}
+:root[data-theme="dark"] {
+  --chrome-topbar: linear-gradient(90deg, #8f0d1f 0%, #3b2a9e 60%, #1c2a7a 100%);
+  --chrome-border: #ffcb05;
+  --chrome-accent: #ffcb05;
+  --chrome-subtitle: #ffd84a;
+  --chrome-active-bg: linear-gradient(135deg, #ffcb05, #ff9f1a);
+  --chrome-active-text: #1b1240;
+  --chrome-brand-bg: linear-gradient(145deg, #ff3b30, #c40f1f);
+  --surface-page: #0d1138;
+  --surface-workspace: #131a4d;
+  --surface-atmosphere: radial-gradient(720px 360px at 88% 0%, rgba(255, 203, 5, 0.16), transparent 70%), radial-gradient(560px 300px at 10% 0%, rgba(238, 21, 21, 0.2), transparent 70%);
+  --surface-card: #1b2468;
+  --surface-card-alt: #202a78;
+  --surface-hover: #2a3590;
+  --surface-selected: #3a3fa8;
+  --border-card: rgba(255, 203, 5, 0.3);
+  --border-accent: #ffcb05;
+  --text-eyebrow: #ffd84a;
+  --accent-gold: #ffcb05;
+  --btn-active-bg: #ffcb05;
+  --btn-active-text: #1b1240;
+  --progress-fill: linear-gradient(90deg, #ff3b30, #ffcb05, #3be58a);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --chrome-topbar: linear-gradient(90deg, #8f0d1f 0%, #3b2a9e 60%, #1c2a7a 100%);
+    --chrome-border: #ffcb05;
+    --chrome-accent: #ffcb05;
+    --chrome-active-bg: linear-gradient(135deg, #ffcb05, #ff9f1a);
+    --chrome-active-text: #1b1240;
+    --surface-page: #0d1138;
+    --surface-workspace: #131a4d;
+    --surface-card: #1b2468;
+    --surface-card-alt: #202a78;
+    --border-card: rgba(255, 203, 5, 0.3);
+    --accent-gold: #ffcb05;
+    --btn-active-bg: #ffcb05;
+    --btn-active-text: #1b1240;
+  }
+}
+
+/* ===== Desktop 16:9: tudo visível sem rolagem da página ===== */
+@media (min-width: 1100px) and (min-aspect-ratio: 4/3) {
+  html, body, #root { height: 100vh; overflow: hidden; }
+  .app-shell { height: 100vh; min-height: 0; display: flex; flex-direction: column; }
+  .workspace { flex: 1; min-height: 0; height: auto; align-items: stretch; }
+  .sidebar { position: static; top: auto; height: 100%; overflow-y: auto; }
+  .main-content { height: 100%; overflow-y: auto; padding-top: 18px; padding-bottom: 20px; }
+  .page-intro { margin-bottom: 14px; }
+  h1 { font-size: clamp(24px, 3.2vh, 34px); }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { decodeSaveCode, encodeSaveCode } from './domain/saveCode';
 import {
   ArchiveRestore, Check, ChevronDown, ChevronRight, CircleHelp, Download, Filter, LayoutList, Map as MapIcon,
   Medal, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Route, Search, Settings2, ShieldCheck, Sparkles, Sun, Sunrise, Trophy, Upload, X,
@@ -135,6 +136,17 @@ function App() {
     reader.readAsText(file);
   };
 
+  const copySaveCode = async () => {
+    const code = await encodeSaveCode(progress);
+    try { await navigator.clipboard.writeText(code); window.alert('Código de salvamento copiado! Cole-o em "Carregar código" no outro dispositivo.'); }
+    catch { window.prompt('Copie seu código de salvamento:', code); }
+  };
+  const loadSaveCode = async () => {
+    const code = window.prompt('Cole seu código de salvamento (RDX1...). Isso substituirá o progresso deste dispositivo:');
+    if (!code) return;
+    try { setProgress(await decodeSaveCode(code)); } catch { window.alert('Código inválido ou corrompido.'); }
+  };
+
   const nextPreference = cycleThemePreference(themePreference, prefersDark);
   const currentThemeLabel = themePreference === 'system'
     ? `Tema automático do dispositivo (${theme === 'dark' ? 'Dialga · Escuro' : 'Palkia · Claro'})`
@@ -170,6 +182,8 @@ function App() {
           </button>
           <button type="button" className="ghost-button" aria-label="Exportar backup" title="Exportar backup" onClick={downloadBackup}><Download size={16} /><span>Exportar</span></button>
           <button type="button" className="ghost-button" aria-label="Importar backup" title="Importar backup" onClick={() => importRef.current?.click()}><Upload size={16} /><span>Importar</span></button>
+          <button type="button" className="ghost-button" data-testid="save-code-copy" title="Copiar código de salvamento" onClick={() => void copySaveCode()}><Download size={16} /><span>Gerar código</span></button>
+          <button type="button" className="ghost-button" data-testid="save-code-load" title="Carregar código de salvamento" onClick={() => void loadSaveCode()}><Upload size={16} /><span>Carregar código</span></button>
           <input ref={importRef} type="file" accept="application/json" hidden onChange={importBackup} />
         </div>
       </header>
