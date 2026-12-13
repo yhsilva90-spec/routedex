@@ -26,6 +26,23 @@ export interface SinnohMapProps {
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.6;
 
+interface RegionPreset {
+  id: string;
+  label: string;
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+const REGION_PRESETS: readonly RegionPreset[] = [
+  { id: 'all', label: 'Sinnoh', zoom: 1, panX: 0, panY: 0 },
+  { id: 'west', label: 'Oeste', zoom: 1.85, panX: 230, panY: -120 },
+  { id: 'center', label: 'Centro', zoom: 1.85, panX: 10, panY: -105 },
+  { id: 'east', label: 'Leste', zoom: 1.85, panX: -235, panY: -115 },
+  { id: 'north', label: 'Norte', zoom: 1.95, panX: 110, panY: 185 },
+  { id: 'battle', label: 'Batalha', zoom: 2.0, panX: -245, panY: 175 },
+];
+
 function getCompletionStatus(captured: number, total: number): CompletionStatus {
   if (total > 0 && captured >= total) return 'complete';
   if (captured > 0) return 'partial';
@@ -42,6 +59,7 @@ export function SinnohMap({
 }: SinnohMapProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [activeRegion, setActiveRegion] = useState<string>('all');
   const [dragging, setDragging] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
@@ -73,11 +91,19 @@ export function SinnohMap({
   const applyZoom = (nextZoom: number) => {
     const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nextZoom.toFixed(2))));
     setZoom(clamped);
+    setActiveRegion(clamped === 1 ? 'all' : 'custom');
     setPan((current) => (clamped === 1 ? { x: 0, y: 0 } : clampPan(current.x, current.y, clamped)));
+  };
+
+  const focusRegion = (preset: RegionPreset) => {
+    setZoom(preset.zoom);
+    setActiveRegion(preset.id);
+    setPan(preset.zoom === 1 ? { x: 0, y: 0 } : clampPan(preset.panX, preset.panY, preset.zoom));
   };
 
   const resetView = () => {
     setZoom(1);
+    setActiveRegion('all');
     setPan({ x: 0, y: 0 });
   };
 
@@ -85,6 +111,7 @@ export function SinnohMap({
     if (zoom <= 1) return;
     if ((event.target as HTMLElement | SVGElement).closest('[data-map-interactive="true"]')) return;
     setDragging(true);
+    setActiveRegion('custom');
     dragStartRef.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -162,6 +189,21 @@ export function SinnohMap({
               <LocateFixed size={14} />
             </button>
           </div>
+        </div>
+
+        <div className="sinnoh-map-regions" role="group" aria-label="Focar região no mapa">
+          {REGION_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              data-testid={`map-region-${preset.id}`}
+              className={`map-region-btn ${activeRegion === preset.id ? 'active' : ''}`}
+              aria-pressed={activeRegion === preset.id}
+              onClick={() => focusRegion(preset)}
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
 
         <svg
@@ -313,7 +355,7 @@ export function SinnohMap({
               return (
                 <g key={city.name} transform={`translate(${city.x}, ${city.y})`}>
                   <rect x="-3.5" y="-3.5" width="7" height="7" rx="1" fill="#f7f1e5" stroke="#4a6278" strokeWidth="1.4" />
-                  <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} className="ref-city-label">
+                  <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} fill="#3f556b" className="ref-city-label">
                     {city.name}
                   </text>
                 </g>
@@ -332,6 +374,7 @@ export function SinnohMap({
               const isVisible = visibleLocationIds.has(route.id);
               const isDimmed = hasActiveFilter && !isVisible;
               const pathD = pointsToSvgPath(route.path);
+              const pillTextColor = isSelected ? '#fff7e2' : info.status === 'complete' ? '#ffffff' : info.status === 'partial' ? '#6e460d' : '#14283c';
 
               return (
                 <g
@@ -360,7 +403,7 @@ export function SinnohMap({
                   {/* Route number badge */}
                   <g data-testid={`map-route-${route.id}`} transform={`translate(${route.labelAt[0]}, ${route.labelAt[1]})`} className="map-route-pill">
                     <rect x="-13" y="-8" width="26" height="16" rx="4" />
-                    <text x="0" y="3.2" textAnchor="middle">{route.shortLabel}</text>
+                    <text x="0" y="3.2" textAnchor="middle" fill={pillTextColor}>{route.shortLabel}</text>
                   </g>
                 </g>
               );
@@ -413,7 +456,7 @@ export function SinnohMap({
                   ) : (
                     <rect x="-6" y="-6" width="12" height="12" rx="3" className="map-node-marker" />
                   )}
-                  <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} className="map-node-label">
+                  <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} fill="#122436" className="map-node-label">
                     {node.shortLabel}
                   </text>
                 </g>

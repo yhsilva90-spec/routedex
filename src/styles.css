@@ -1241,21 +1241,37 @@ h1 { font-size:clamp(34px,4.4vw,52px); letter-spacing:-.075em; }
     justify-content: center;
   }
   .sinnoh-map-hud-top {
-    top: 8px;
-    left: 8px;
-    right: 8px;
+    position: static;
+    padding: 9px 10px;
+    background: #f4ecdb;
+    border-bottom: 1px solid rgba(36, 54, 74, 0.18);
+    pointer-events: auto;
+    align-items: center;
   }
   .sinnoh-map-cartouche {
-    padding: 5px 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
   }
   .sinnoh-map-cartouche strong {
-    font-size: 11px;
+    font-size: 12px;
   }
   .sinnoh-map-cartouche span {
-    font-size: 9px;
+    font-size: 9.5px;
+  }
+  .sinnoh-map-controls {
+    padding: 2px;
+    box-shadow: none;
   }
   .sinnoh-map-tooltip {
     display: none;
+  }
+  .sinnoh-map-legend {
+    gap: 8px 12px;
+    padding: 8px 10px;
+    font-size: 9.5px;
   }
   .sinnoh-map-dock-grid {
     grid-template-columns: 1fr 1fr;
@@ -1267,4 +1283,86 @@ h1 { font-size:clamp(34px,4.4vw,52px); letter-spacing:-.075em; }
     padding: 9px;
   }
 }
+
+/* Android / mobile Force Dark Mode protection & region focus preset bar */
+:root {
+  color-scheme: light only;
+}
+.sinnoh-map-frame,
+.sinnoh-map-svg,
+.sinnoh-map-regions,
+.sinnoh-map-legend,
+.sinnoh-map-dock,
+.map-detail-panel {
+  color-scheme: light only;
+  forced-color-adjust: none;
+}
+.sinnoh-map-regions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 10px;
+  background: rgba(247, 241, 229, 0.94);
+  border-bottom: 1px solid rgba(36, 54, 74, 0.16);
+}
+.map-region-btn {
+  padding: 4px 10px;
+  border: 1px solid rgba(36, 54, 74, 0.28);
+  border-radius: 6px;
+  background: #fbf7ef;
+  color: #20364c;
+  font: 600 10.5px 'IBM Plex Mono', monospace;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.map-region-btn:hover {
+  background: #efe2c6;
+  border-color: #a86e1a;
+}
+.map-region-btn.active {
+  background: #13283d;
+  color: #f7f1e5;
+  border-color: #13283d;
+}
+.sinnoh-map-hud-top {
+  position: static;
+  padding: 10px 12px;
+  background: #f4ecdb;
+  border-bottom: 1px solid rgba(36, 54, 74, 0.18);
+  pointer-events: auto;
+  align-items: center;
+}
+.sinnoh-map-cartouche {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.map-node-label {
+  fill: #122436;
+  font-weight: 600;
+  stroke: #f5eedf;
+  stroke-width: 2.6px;
+}
+.ref-city-label {
+  fill: #3f556b;
+  font-weight: 500;
+  stroke: #f5eedf;
+  stroke-width: 2.4px;
+}
+@media (max-width: 600px) {
+  .sinnoh-map-regions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 7px 8px;
+  }
+  .map-region-btn {
+    padding: 6px 6px;
+    text-align: center;
+    font-size: 10px;
+  }
+}
+
 
