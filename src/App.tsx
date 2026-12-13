@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { decodeSaveCode, encodeSaveCode } from './domain/saveCode';
+import { cloudSyncEnabled, generateSyncCode, normalizeSyncCode, pullProgress, pushProgress, syncCodeStorageKey } from './domain/cloudSync';
 import {
   ArchiveRestore, Check, ChevronDown, ChevronRight, CircleHelp, Download, Filter, LayoutList, Map as MapIcon,
   Medal, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Route, Search, Settings2, ShieldCheck, Sparkles, Sun, Sunrise, Trophy, Upload, X,
@@ -59,6 +60,36 @@ function App() {
   const [expanded, setExpanded] = useState<string | null>(locations.find((item) => item.category === 'route')?.id ?? null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
+  const [syncCode, setSyncCode] = useState<string | null>(() => { try { return window.localStorage.getItem(syncCodeStorageKey); } catch { return null; } });
+  const [syncState, setSyncState] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const skipNextPush = useRef(true);
+  const activateSync = (code: string | null) => { setSyncCode(code); try { if (code) window.localStorage.setItem(syncCodeStorageKey, code); else window.localStorage.removeItem(syncCodeStorageKey); } catch { /* sem storage */ } };
+
+  // Ao abrir o app com um código ativo, traz a versão da nuvem (o outro dispositivo pode ter avançado).
+  useEffect(() => {
+    if (!cloudSyncEnabled || !syncCode) return;
+    let cancelled = false;
+    setSyncState('syncing');
+    pullProgress(syncCode).then((remote) => {
+      if (cancelled) return;
+      if (remote) { skipNextPush.current = true; setProgress(remote.progress); }
+      setSyncState('synced');
+    }).catch(() => { if (!cancelled) setSyncState('error'); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Salva automaticamente na nuvem (com debounce) a cada alteração de progresso.
+  useEffect(() => {
+    if (!cloudSyncEnabled || !syncCode) return;
+    if (skipNextPush.current) { skipNextPush.current = false; return; }
+    setSyncState('syncing');
+    const timer = window.setTimeout(() => {
+      pushProgress(syncCode, progress).then(() => setSyncState('synced')).catch(() => setSyncState('error'));
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [progress, syncCode]);
+
   useEffect(() => {
     try { saveStoredProgress(window.localStorage, progress); } catch { /* Exportar continua disponível se o navegador bloquear storage. */ }
   }, [progress]);
@@ -115,15 +146,37 @@ function App() {
   const toggleTask = (key: 'postgameCompleted' | 'collectedTMs', id: number) => setProgress((current) => toggleChecklist(current, key, id));
   const toggleLeagueTask = (member: LeagueMember) => setProgress((current) => toggleLeagueChecklist(current, member.kind === 'gym' ? 'gymLeadersCompleted' : 'eliteFourCompleted', member.id));
 
+  const showCode = async (code: string, hint: string) => {
+    try { await navigator.clipboard.writeText(code); window.alert(`${hint}\n\n${code}\n\n(Código copiado.)`); }
+    catch { window.prompt(hint, code); }
+  };
   const copySaveCode = async () => {
-    const code = await encodeSaveCode(progress);
-    try { await navigator.clipboard.writeText(code); window.alert('Código de salvamento copiado! Cole-o em "Carregar código" no outro dispositivo.'); }
-    catch { window.prompt('Copie seu código de salvamento:', code); }
+    if (cloudSyncEnabled) {
+      const code = syncCode ?? generateSyncCode();
+      try {
+        await pushProgress(code, progress);
+        if (!syncCode) { skipNextPush.current = true; activateSync(code); }
+        setSyncState('synced');
+        await showCode(code, 'Seu código de sincronização. Use "Carregar código" nos outros dispositivos; o progresso passa a sincronizar sozinho.');
+      } catch { setSyncState('error'); window.alert('Não foi possível salvar na nuvem agora. Tente novamente.'); }
+      return;
+    }
+    await showCode(await encodeSaveCode(progress), 'Código de salvamento offline (cole em "Carregar código" no outro dispositivo):');
   };
   const loadSaveCode = async () => {
-    const code = window.prompt('Cole seu código de salvamento (RDX1...). Isso substituirá o progresso deste dispositivo:');
-    if (!code) return;
-    try { setProgress(await decodeSaveCode(code)); } catch { window.alert('Código inválido ou corrompido.'); }
+    const raw = window.prompt('Cole seu código (RDX-XXXX-XXXX-XXXX). Isso substituirá o progresso deste dispositivo:');
+    if (!raw) return;
+    try {
+      if (/^RDX1\./.test(raw.trim())) { setProgress(await decodeSaveCode(raw)); return; }
+      if (!cloudSyncEnabled) { window.alert('Sincronização na nuvem não está configurada neste site.'); return; }
+      const code = normalizeSyncCode(raw);
+      const remote = await pullProgress(code);
+      if (!remote) { window.alert('Código não encontrado.'); return; }
+      skipNextPush.current = true;
+      setProgress(remote.progress);
+      activateSync(code);
+      setSyncState('synced');
+    } catch { window.alert('Código inválido ou erro de conexão.'); }
   };
 
   const nextPreference = cycleThemePreference(themePreference, prefersDark);
@@ -159,7 +212,7 @@ function App() {
             <span>{themePreference === 'system' ? `Auto · ${theme === 'dark' ? 'Dialga' : 'Palkia'}` : theme === 'dark' ? 'Dialga' : 'Palkia'}</span>
             {themePreference === 'system' && <i className="theme-auto-dot" aria-hidden="true" />}
           </button>
-          <button type="button" className="ghost-button" data-testid="save-code-copy" title="Copiar código de salvamento" onClick={() => void copySaveCode()}><Download size={16} /><span>Gerar código</span></button>
+          <button type="button" className="ghost-button" data-testid="save-code-copy" title="Copiar código de salvamento" onClick={() => void copySaveCode()}><Download size={16} /><span>{cloudSyncEnabled && syncCode ? 'Meu código' : 'Gerar código'}</span>{cloudSyncEnabled && syncCode && <i className={`sync-dot sync-${syncState}`} aria-label={`Sincronização: ${syncState}`} />}</button>
           <button type="button" className="ghost-button" data-testid="save-code-load" title="Carregar código de salvamento" onClick={() => void loadSaveCode()}><Upload size={16} /><span>Carregar código</span></button>
         </div>
       </header>
@@ -279,8 +332,12 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
     }
   };
 
-  return <>
+  const toolbarEl = (
     <div className="toolbar"><label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar Pokémon ou localização..." />{query && <button type="button" className="search-clear" aria-label="Limpar busca" onClick={() => setQuery('')}><X size={14} /></button>}</label><div className="toolbar-label"><Filter size={15} /> Filtros</div><FilterSelect label="Versão" value={version} onChange={(value) => setVersion(value as VersionFilter)} options={[['all', 'BD + SP'], ['BD', 'Brilliant Diamond'], ['SP', 'Shining Pearl']]} /><FilterSelect label="Horário" value={time} onChange={(value) => setTime(value as TimeFilter)} options={[['all', 'Qualquer horário'], ['morning', 'Manhã'], ['day', 'Dia'], ['night', 'Noite'], ['unknown', 'Não confirmado']]} /><FilterSelect label="Status" value={status} onChange={(value) => setStatus(value as typeof status)} options={[['all', 'Todos'], ['open', 'Em aberto'], ['complete', 'Completos']]} /></div>
+  );
+
+  return <>
+    {viewMode === 'list' && toolbarEl}
     <div className="locations-subbar">
       <div className="locations-subbar-meta">
         <div className="location-count">{visibleLocations.length} localidades · checks compartilhados globalmente</div>
@@ -302,7 +359,9 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
           theme={theme}
           onSelect={handleMapSelect}
         />
-        {activeMapLocation && (
+        <div className="map-side">
+          {toolbarEl}
+          {activeMapLocation && (
           <MapLocationDetail
             location={activeMapLocation}
             progress={progress}
@@ -311,7 +370,8 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
             query={normalizedQuery}
             onToggle={toggleEncounter}
           />
-        )}
+          )}
+        </div>
         <SinnohMapDock
           allLocations={locations}
           visibleLocationIds={visibleLocationIds}

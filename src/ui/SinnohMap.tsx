@@ -128,6 +128,40 @@ export function SinnohMap({
   const svgRef = useRef<SVGSVGElement>(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  const panRef = useRef(pan);
+  panRef.current = pan;
+
+  // Zoom pela roda do mouse / gesto de scroll, centralizado no cursor.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const oldZoom = zoomRef.current;
+      const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0018));
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((oldZoom * factor).toFixed(3))));
+      if (nextZoom === oldZoom) return;
+      const fx = (event.clientX - rect.left) / rect.width;
+      const fy = (event.clientY - rect.top) / rect.height;
+      const oldW = SINNOH_VIEWBOX.width / oldZoom;
+      const oldH = SINNOH_VIEWBOX.height / oldZoom;
+      const cx = (SINNOH_VIEWBOX.width - oldW) / 2 - panRef.current.x + fx * oldW;
+      const cy = (SINNOH_VIEWBOX.height - oldH) / 2 - panRef.current.y + fy * oldH;
+      const newW = SINNOH_VIEWBOX.width / nextZoom;
+      const newH = SINNOH_VIEWBOX.height / nextZoom;
+      const nextPan = nextZoom === 1
+        ? { x: 0, y: 0 }
+        : clampPan((SINNOH_VIEWBOX.width - newW) / 2 - (cx - fx * newW), (SINNOH_VIEWBOX.height - newH) / 2 - (cy - fy * newH), nextZoom);
+      zoomRef.current = nextZoom;
+      setZoom(nextZoom);
+      setActiveRegion(nextZoom === 1 ? 'all' : 'custom');
+      setPan(nextPan);
+    };
+    svg.addEventListener('wheel', handleWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', handleWheel);
+  }, []);
   const prevSelectedRef = useRef(selectedId);
 
   const palette = MAP_PALETTE[theme];
