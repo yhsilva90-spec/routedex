@@ -190,3 +190,74 @@ test('removes packed group dividers on mobile', async ({ page }) => {
 
   expect(borderStyle).toBe('none');
 });
+
+test('renders dark mode cleanly on mobile with readable map contrast', async ({ page }) => {
+  mkdirSync(resolve('artifacts/qa/visual'), { recursive: true });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  await expect(page.getByTestId('sinnoh-map')).toBeVisible();
+  const metrics = await page.evaluate(() => {
+    const luma = (value: string) => {
+      const parts = value.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
+      return 0.299 * (parts[0] ?? 0) + 0.587 * (parts[1] ?? 0) + 0.114 * (parts[2] ?? 0);
+    };
+    const frame = document.querySelector<HTMLElement>('.sinnoh-map-frame')!;
+    const nodeLabel = document.querySelector<SVGTextElement>('.map-node-label')!;
+    return {
+      theme: document.documentElement.dataset.theme,
+      horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+      frameBgLuma: luma(getComputedStyle(frame).backgroundColor),
+      labelFillLuma: luma(getComputedStyle(nodeLabel).fill),
+      labelStrokeLuma: luma(getComputedStyle(nodeLabel).stroke),
+    };
+  });
+
+  await page.screenshot({ path: resolve('artifacts/qa/visual/routedex-mobile-dark.png'), fullPage: true });
+
+  expect(metrics.theme).toBe('dark');
+  expect(metrics.horizontalOverflow).toBe(false);
+  expect(metrics.frameBgLuma).toBeLessThan(80);
+  expect(metrics.labelFillLuma).toBeGreaterThan(180);
+  expect(metrics.labelStrokeLuma).toBeLessThan(80);
+});
+
+test('keeps all mobile tabs free of horizontal overflow, auto-collapses menu, and orders encounters directly below map', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  const mapMetrics = await page.evaluate(() => {
+    const detailTop = document.querySelector('[data-testid="map-detail-panel"]')?.getBoundingClientRect().top ?? 0;
+    const dockTop = document.querySelector('.sinnoh-map-dock')?.getBoundingClientRect().top ?? 0;
+    const methodLabel = document.querySelector('.method-group h3 .method-heading-label');
+    return {
+      detailTop,
+      dockTop,
+      methodColor: methodLabel ? getComputedStyle(methodLabel).color : '',
+    };
+  });
+
+  expect(mapMetrics.detailTop).toBeGreaterThan(0);
+  expect(mapMetrics.detailTop).toBeLessThan(mapMetrics.dockTop);
+  expect(mapMetrics.methodColor).not.toBe('rgb(143, 161, 184)');
+
+  const tabs = ['Sinnoh Dex', 'Ginásios', 'Pós-jogo', 'TM Locations'] as const;
+  for (const label of tabs) {
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await expect(page.getByTestId('sidebar-toggle')).toHaveAttribute('aria-expanded', 'false');
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(overflow, `${label} tab has horizontal overflow on mobile`).toBe(false);
+  }
+
+  const tmHeadingLuma = await page.locator('.tm-row strong').first().evaluate((element) => {
+    const parts = getComputedStyle(element).color.match(/[\d.]+/g)?.map(Number) ?? [255, 255, 255];
+    return 0.299 * (parts[0] ?? 0) + 0.587 * (parts[1] ?? 0) + 0.114 * (parts[2] ?? 0);
+  });
+  expect(tmHeadingLuma).toBeLessThan(100);
+});
+

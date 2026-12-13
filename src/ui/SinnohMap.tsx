@@ -49,6 +49,14 @@ function getCompletionStatus(captured: number, total: number): CompletionStatus 
   return 'unstarted';
 }
 
+function getPointerDistance(points: Map<number, { x: number; y: number }>): number {
+  const values = [...points.values()];
+  if (values.length < 2) return 0;
+  const dx = values[1].x - values[0].x;
+  const dy = values[1].y - values[0].y;
+  return Math.hypot(dx, dy);
+}
+
 export function SinnohMap({
   allLocations,
   visibleLocationIds,
@@ -63,6 +71,8 @@ export function SinnohMap({
   const [dragging, setDragging] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
   const locationById = useMemo(
@@ -108,15 +118,50 @@ export function SinnohMap({
   };
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (zoom <= 1) return;
-    if ((event.target as HTMLElement | SVGElement).closest('[data-map-interactive="true"]')) return;
+    const isInteractive = Boolean((event.target as HTMLElement | SVGElement).closest('[data-map-interactive="true"]'));
+    if (isInteractive && pointersRef.current.size === 0) return;
+
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointersRef.current.size === 2) {
+      const dist = getPointerDistance(pointersRef.current);
+      if (dist > 0) {
+        pinchStartRef.current = { dist, zoom };
+        setDragging(false);
+        dragStartRef.current = null;
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+        } catch {
+          // Ignore pointer capture errors on synthetic events
+        }
+      }
+      return;
+    }
+
+    if (zoom <= 1 || isInteractive) return;
     setDragging(true);
     setActiveRegion('custom');
     dragStartRef.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore pointer capture errors on synthetic events
+    }
   };
 
   const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+
+    if (pointersRef.current.size === 2 && pinchStartRef.current) {
+      const newDist = getPointerDistance(pointersRef.current);
+      if (newDist > 0 && pinchStartRef.current.dist > 0) {
+        applyZoom(pinchStartRef.current.zoom * (newDist / pinchStartRef.current.dist));
+      }
+      return;
+    }
+
     if (!dragging || !dragStartRef.current || !svgRef.current) return;
     const rect = svgRef.current.getBoundingClientRect();
     const scaleX = SINNOH_VIEWBOX.width / rect.width;
@@ -126,9 +171,15 @@ export function SinnohMap({
     setPan(clampPan(dragStartRef.current.panX + dx, dragStartRef.current.panY + dy, zoom));
   };
 
-  const handlePointerUp = () => {
-    setDragging(false);
-    dragStartRef.current = null;
+  const handlePointerEnd = (event: React.PointerEvent<SVGSVGElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
+    if (pointersRef.current.size === 0) {
+      setDragging(false);
+      dragStartRef.current = null;
+    }
   };
 
   const hoveredLocation = hoveredId ? locationById.get(hoveredId) : null;
@@ -145,386 +196,403 @@ export function SinnohMap({
   );
 
   return (
-    <div className="sinnoh-map-shell" data-testid="sinnoh-map">
-      <div className="sinnoh-map-frame">
-        <div className="sinnoh-map-hud-top">
-          <div className="sinnoh-map-cartouche">
-            <Compass size={15} />
-            <div>
-              <strong>Atlas de Sinnoh</strong>
-              <span>{completedRegions}/{allLocations.length} áreas completas</span>
-            </div>
-          </div>
-
-          <div className="sinnoh-map-controls" role="group" aria-label="Controles de zoom do mapa">
-            <button
-              type="button"
-              className="map-ctrl-btn"
-              onClick={() => applyZoom(zoom - 0.35)}
-              disabled={zoom <= MIN_ZOOM}
-              aria-label="Reduzir zoom"
-              title="Reduzir zoom"
-            >
-              <Minus size={14} />
-            </button>
-            <span className="map-zoom-readout">{Math.round(zoom * 100)}%</span>
-            <button
-              type="button"
-              className="map-ctrl-btn"
-              onClick={() => applyZoom(zoom + 0.35)}
-              disabled={zoom >= MAX_ZOOM}
-              aria-label="Aumentar zoom"
-              title="Aumentar zoom"
-            >
-              <Plus size={14} />
-            </button>
-            <button
-              type="button"
-              className="map-ctrl-btn"
-              onClick={resetView}
-              disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
-              aria-label="Centralizar mapa"
-              title="Centralizar mapa"
-            >
-              <LocateFixed size={14} />
-            </button>
+    <div className="sinnoh-map-frame" data-testid="sinnoh-map">
+      <div className="sinnoh-map-hud-top">
+        <div className="sinnoh-map-cartouche">
+          <Compass size={15} />
+          <div>
+            <strong>Atlas de Sinnoh</strong>
+            <span>{completedRegions}/{allLocations.length} áreas completas</span>
           </div>
         </div>
 
-        <div className="sinnoh-map-regions" role="group" aria-label="Focar região no mapa">
-          {REGION_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              data-testid={`map-region-${preset.id}`}
-              className={`map-region-btn ${activeRegion === preset.id ? 'active' : ''}`}
-              aria-pressed={activeRegion === preset.id}
-              onClick={() => focusRegion(preset)}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        <svg
-          ref={svgRef}
-          className={`sinnoh-map-svg ${zoom > 1 ? 'pannable' : ''} ${dragging ? 'dragging' : ''}`}
-          viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
-          role="img"
-          aria-label="Mapa interativo da região de Sinnoh"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={() => {
-            handlePointerUp();
-            setHoveredId(null);
-          }}
-        >
-          <defs>
-            <pattern id="sinnoh-grid" width="80" height="80" patternUnits="userSpaceOnUse">
-              <path d="M 80 0 L 0 0 0 80" fill="none" stroke="rgba(36, 54, 74, 0.08)" strokeWidth="1" />
-            </pattern>
-            <linearGradient id="sinnoh-sea" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#d3e3e8" />
-              <stop offset="55%" stopColor="#c5d9e0" />
-              <stop offset="100%" stopColor="#b8ced7" />
-            </linearGradient>
-            <linearGradient id="sinnoh-land" x1="0" y1="0" x2="0.4" y2="1">
-              <stop offset="0%" stopColor="#f6f0e1" />
-              <stop offset="65%" stopColor="#efe4cc" />
-              <stop offset="100%" stopColor="#e7d9bc" />
-            </linearGradient>
-            <linearGradient id="sinnoh-snow" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f7fafc" stopOpacity="0.92" />
-              <stop offset="100%" stopColor="#eef2ea" stopOpacity="0" />
-            </linearGradient>
-            <filter id="land-shadow" x="-5%" y="-5%" width="110%" height="110%">
-              <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#1c354d" floodOpacity="0.16" />
-            </filter>
-          </defs>
-
-          {/* Sea & Cartographic Graticule */}
-          <g pointerEvents="none">
-            <rect x="-200" y="-200" width="1400" height="1120" fill="url(#sinnoh-sea)" />
-            <rect x="0" y="0" width={SINNOH_VIEWBOX.width} height={SINNOH_VIEWBOX.height} fill="url(#sinnoh-grid)" />
-          </g>
-
-          {/* Subtle coastal bathymetry halos */}
-          <g className="sinnoh-coast-halo" pointerEvents="none" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="14" strokeLinejoin="round">
-            <path d="M 118 592 C 118 548, 128 505, 134 472 C 142 440, 178 446, 206 432 C 216 392, 212 344, 240 310 C 264 282, 294 268, 316 246 C 322 192, 320 132, 344 82 C 378 52, 444 54, 474 88 C 488 128, 474 198, 492 252 C 520 278, 578 286, 634 294 C 674 300, 728 320, 782 356 C 810 388, 816 440, 826 490 C 846 510, 886 520, 892 556 C 894 590, 846 594, 796 588 C 752 606, 686 632, 608 632 C 556 632, 514 622, 480 622 C 452 634, 444 674, 398 676 C 350 676, 336 646, 314 624 C 282 612, 252 622, 218 624 C 172 626, 126 620, 118 592 Z" />
-            <path d="M 636 258 C 632 196, 646 130, 684 90 C 734 52, 818 54, 858 98 C 884 146, 878 218, 852 268 C 814 296, 738 292, 672 282 C 648 278, 638 270, 636 258 Z" />
-            <path d="M 836 452 C 836 408, 848 364, 882 344 C 920 330, 954 352, 952 392 C 946 428, 916 462, 878 470 C 852 474, 838 466, 836 452 Z" />
-          </g>
-
-          {/* Sinnoh Landmasses */}
-          <g filter="url(#land-shadow)" pointerEvents="none">
-            {/* Mainland Sinnoh */}
-            <path
-              className="sinnoh-landmass"
-              d="M 118 592 C 118 548, 128 505, 134 472 C 142 440, 178 446, 206 432 C 216 392, 212 344, 240 310 C 264 282, 294 268, 316 246 C 322 192, 320 132, 344 82 C 378 52, 444 54, 474 88 C 488 128, 474 198, 492 252 C 520 278, 578 286, 634 294 C 674 300, 728 320, 782 356 C 810 388, 816 440, 826 490 C 846 510, 886 520, 892 556 C 894 590, 846 594, 796 588 C 752 606, 686 632, 608 632 C 556 632, 514 622, 480 622 C 452 634, 444 674, 398 676 C 350 676, 336 646, 314 624 C 282 612, 252 622, 218 624 C 172 626, 126 620, 118 592 Z"
-              fill="url(#sinnoh-land)"
-              stroke="#2a4158"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-            {/* Northern Snowpoint frost cap */}
-            <path
-              d="M 322 220 C 322 172, 322 126, 344 82 C 378 52, 444 54, 474 88 C 486 122, 476 174, 484 220 Z"
-              fill="url(#sinnoh-snow)"
-            />
-            {/* Battle Zone Northeast Island */}
-            <path
-              className="sinnoh-landmass"
-              d="M 636 258 C 632 196, 646 130, 684 90 C 734 52, 818 54, 858 98 C 884 146, 878 218, 852 268 C 814 296, 738 292, 672 282 C 648 278, 638 270, 636 258 Z"
-              fill="url(#sinnoh-land)"
-              stroke="#2a4158"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-            {/* Pokémon League Eastern Island */}
-            <path
-              className="sinnoh-landmass"
-              d="M 836 452 C 836 408, 848 364, 882 344 C 920 330, 954 352, 952 392 C 946 428, 916 462, 878 470 C 852 474, 838 466, 836 452 Z"
-              fill="url(#sinnoh-land)"
-              stroke="#2a4158"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-            {/* Iron Island */}
-            <path
-              className="sinnoh-landmass"
-              d="M 142 392 C 142 368, 162 356, 182 364 C 202 374, 200 408, 180 420 C 158 428, 142 414, 142 392 Z"
-              fill="url(#sinnoh-land)"
-              stroke="#2a4158"
-              strokeWidth="2"
-            />
-            {/* Fullmoon Island */}
-            <path
-              className="sinnoh-landmass"
-              d="M 88 266 C 88 248, 102 238, 118 244 C 132 252, 130 278, 114 286 C 98 292, 88 282, 88 266 Z"
-              fill="url(#sinnoh-land)"
-              stroke="#2a4158"
-              strokeWidth="2"
-            />
-          </g>
-
-          {/* Mt. Coronet central spine & Stark Mountain cartographic relief */}
-          <g className="sinnoh-relief" pointerEvents="none" fill="none" stroke="rgba(42, 65, 88, 0.24)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-            {/* Mt. Coronet ridge */}
-            <path d="M 420 490 L 434 468 L 448 490" />
-            <path d="M 426 446 L 444 416 L 462 446" />
-            <path d="M 418 398 L 442 360 L 466 398" />
-            <path d="M 424 342 L 444 308 L 464 342" />
-            <path d="M 422 288 L 442 256 L 462 288" />
-            <path d="M 426 232 L 442 204 L 458 232" />
-            <path d="M 428 182 L 442 158 L 456 182" />
-            {/* Stark Mountain ridge */}
-            <path d="M 776 108 L 798 76 L 820 108" />
-            <path d="M 762 114 L 778 92 L 792 114" />
-          </g>
-
-          {/* The Three Lakes */}
-          <g className="sinnoh-lakes" pointerEvents="none" fill="#9bc2cf" stroke="#3a6a80" strokeWidth="1.5">
-            <ellipse cx="146" cy="556" rx="18" ry="13" />
-            <ellipse cx="366" cy="92" rx="19" ry="13" />
-            <ellipse cx="738" cy="516" rx="20" ry="14" />
-          </g>
-
-          {/* Subtle engraved region watermark labels */}
-          <g className="sinnoh-region-labels" pointerEvents="none">
-            <text x="444" y="298" textAnchor="middle">CORDILHEIRA CORONET</text>
-            <text x="752" y="218" textAnchor="middle">ZONA DE BATALHA</text>
-            <text x="90" y="458" textAnchor="middle">MAR DE SINNOH</text>
-          </g>
-
-          {/* Compass Rose in bottom-left sea */}
-          <g className="sinnoh-compass" transform="translate(68, 652)" pointerEvents="none">
-            <circle cx="0" cy="0" r="24" fill="rgba(247,241,229,0.55)" stroke="#2a4158" strokeWidth="1.1" />
-            <circle cx="0" cy="0" r="19" fill="none" stroke="rgba(42,65,88,0.35)" strokeWidth="0.8" strokeDasharray="2 2" />
-            <polygon points="0,-21 4,-4 0,-7 -4,-4" fill="#2a4158" />
-            <polygon points="0,21 4,4 0,7 -4,4" fill="#9c7a3c" />
-            <polygon points="21,0 4,4 7,0 4,-4" fill="#2a4158" opacity="0.65" />
-            <polygon points="-21,0 -4,4 -7,0 -4,-4" fill="#2a4158" opacity="0.65" />
-            <text x="0" y="-27" textAnchor="middle" fontSize="9" fontWeight="700" fill="#2a4158">N</text>
-          </g>
-
-          {/* Non-encounter Reference Cities */}
-          <g className="sinnoh-ref-cities" pointerEvents="none">
-            {SINNOH_REFERENCE_CITIES.map((city) => {
-              const offset = labelOffset(city.labelPos ?? 'bottom', 10);
-              return (
-                <g key={city.name} transform={`translate(${city.x}, ${city.y})`}>
-                  <rect x="-3.5" y="-3.5" width="7" height="7" rx="1" fill="#f7f1e5" stroke="#4a6278" strokeWidth="1.4" />
-                  <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} fill="#3f556b" className="ref-city-label">
-                    {city.name}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-
-          {/* Interactive Routes (201–230) */}
-          <g className="sinnoh-routes-layer">
-            {SINNOH_MAP_ROUTES.map((route) => {
-              const loc = locationById.get(route.id);
-              const info = progressById.get(route.id);
-              if (!loc || !info) return null;
-              const isSelected = selectedId === route.id;
-              const isHovered = hoveredId === route.id;
-              const isVisible = visibleLocationIds.has(route.id);
-              const isDimmed = hasActiveFilter && !isVisible;
-              const pathD = pointsToSvgPath(route.path);
-              const pillTextColor = isSelected ? '#fff7e2' : info.status === 'complete' ? '#ffffff' : info.status === 'partial' ? '#6e460d' : '#14283c';
-
-              return (
-                <g
-                  key={route.id}
-                  data-map-interactive="true"
-                  className={`map-route status-${info.status} ${route.water ? 'is-water' : ''} ${isSelected ? 'is-selected' : ''} ${isHovered ? 'is-hovered' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${loc.name} · ${info.captured} de ${info.total} capturados`}
-                  aria-pressed={isSelected}
-                  onClick={() => onSelect(route.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      onSelect(route.id);
-                    }
-                  }}
-                  onMouseEnter={() => setHoveredId(route.id)}
-                  onMouseLeave={() => setHoveredId((current) => (current === route.id ? null : current))}
-                >
-                  {/* Generous invisible hit area */}
-                  <path d={pathD} fill="none" stroke="transparent" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" />
-                  {/* Route casing & inked stroke */}
-                  <path d={pathD} className="map-route-casing" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                  <path d={pathD} className="map-route-line" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-                  {/* Route number badge */}
-                  <g data-testid={`map-route-${route.id}`} transform={`translate(${route.labelAt[0]}, ${route.labelAt[1]})`} className="map-route-pill">
-                    <rect x="-13" y="-8" width="26" height="16" rx="4" />
-                    <text x="0" y="3.2" textAnchor="middle" fill={pillTextColor}>{route.shortLabel}</text>
-                  </g>
-                </g>
-              );
-            })}
-          </g>
-
-          {/* Interactive Area & Landmark Nodes */}
-          <g className="sinnoh-nodes-layer">
-            {SINNOH_MAP_NODES.map((node) => {
-              const loc = locationById.get(node.id);
-              const info = progressById.get(node.id);
-              if (!loc || !info) return null;
-              const visual = getLocationVisual(loc);
-              const isSelected = selectedId === node.id;
-              const isHovered = hoveredId === node.id;
-              const isVisible = visibleLocationIds.has(node.id);
-              const isDimmed = hasActiveFilter && !isVisible;
-              const offset = labelOffset(node.labelPos ?? 'bottom', 13);
-
-              return (
-                <g
-                  key={node.id}
-                  data-testid={`map-node-${node.id}`}
-                  data-map-interactive="true"
-                  transform={`translate(${node.x}, ${node.y})`}
-                  className={`map-node kind-${visual.kind} status-${info.status} ${isSelected ? 'is-selected' : ''} ${isHovered ? 'is-hovered' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${getCompactLocationName(loc.name)} · ${info.captured} de ${info.total} capturados`}
-                  aria-pressed={isSelected}
-                  onClick={() => onSelect(node.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      onSelect(node.id);
-                    }
-                  }}
-                  onMouseEnter={() => setHoveredId(node.id)}
-                  onMouseLeave={() => setHoveredId((current) => (current === node.id ? null : current))}
-                >
-                  {/* Generous hit target */}
-                  <circle cx="0" cy="0" r="14" fill="transparent" />
-                  {/* Selection pulse halo */}
-                  {isSelected && <circle cx="0" cy="0" r="11.5" className="map-node-ring" />}
-                  {/* Marker shape by location kind */}
-                  {visual.kind === 'city' ? (
-                    <circle cx="0" cy="0" r="6.5" className="map-node-marker" />
-                  ) : visual.kind === 'dungeon' || visual.kind === 'cave' ? (
-                    <polygon points="0,-7.5 7.5,0 0,7.5 -7.5,0" className="map-node-marker" />
-                  ) : (
-                    <rect x="-6" y="-6" width="12" height="12" rx="3" className="map-node-marker" />
-                  )}
-                  <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} fill="#122436" className="map-node-label">
-                    {node.shortLabel}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-        </svg>
-
-        {/* Hover Tooltip */}
-        {hoveredLocation && hoveredProgress && (
-          <div className="sinnoh-map-tooltip" role="status" aria-live="polite">
-            <div className="sinnoh-map-tooltip-head">
-              <strong>{getCompactLocationName(hoveredLocation.name)}</strong>
-              <span>{getLocationVisual(hoveredLocation).label}</span>
-            </div>
-            <div className="sinnoh-map-tooltip-meta">
-              <span>{hoveredProgress.captured}/{hoveredProgress.total} capturados</span>
-              <span>{hoveredProgress.percent}%</span>
-            </div>
-            <div className="sinnoh-map-tooltip-bar">
-              <span style={{ width: `${hoveredProgress.percent}%` }} />
-            </div>
-          </div>
-        )}
-
-        {/* Map Legend */}
-        <div className="sinnoh-map-legend">
-          <span><i className="legend-dot unstarted" /> Não iniciado</span>
-          <span><i className="legend-dot partial" /> Em progresso</span>
-          <span><i className="legend-dot complete" /> 100% Completo</span>
-          <span><i className="legend-dot selected" /> Selecionado</span>
+        <div className="sinnoh-map-controls" role="group" aria-label="Controles de zoom do mapa">
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            onClick={() => applyZoom(zoom - 0.35)}
+            disabled={zoom <= MIN_ZOOM}
+            aria-label="Reduzir zoom"
+            title="Reduzir zoom"
+          >
+            <Minus size={14} />
+          </button>
+          <span className="map-zoom-readout">{Math.round(zoom * 100)}%</span>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            onClick={() => applyZoom(zoom + 0.35)}
+            disabled={zoom >= MAX_ZOOM}
+            aria-label="Aumentar zoom"
+            title="Aumentar zoom"
+          >
+            <Plus size={14} />
+          </button>
+          <button
+            type="button"
+            className="map-ctrl-btn"
+            onClick={resetView}
+            disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
+            aria-label="Centralizar mapa"
+            title="Centralizar mapa"
+          >
+            <LocateFixed size={14} />
+          </button>
         </div>
       </div>
 
-      {/* Special & Region-wide Zones Dock */}
-      <div className="sinnoh-map-dock" aria-label="Zonas especiais e eventos de Sinnoh">
-        <div className="sinnoh-map-dock-header">
-          <Sparkles size={14} />
-          <span>Zonas Especiais e Eventos</span>
-        </div>
-        <div className="sinnoh-map-dock-grid">
-          {SINNOH_MAP_DOCK.map((item) => {
-            const loc = locationById.get(item.id);
-            const info = progressById.get(item.id);
-            if (!loc || !info) return null;
-            const isSelected = selectedId === item.id;
-            const isDimmed = hasActiveFilter && !visibleLocationIds.has(item.id);
+      <div className="sinnoh-map-regions" role="group" aria-label="Focar região no mapa">
+        {REGION_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            data-testid={`map-region-${preset.id}`}
+            className={`map-region-btn ${activeRegion === preset.id ? 'active' : ''}`}
+            aria-pressed={activeRegion === preset.id}
+            onClick={() => focusRegion(preset)}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
+      <svg
+        ref={svgRef}
+        className={`sinnoh-map-svg ${zoom > 1 ? 'pannable' : ''} ${dragging ? 'dragging' : ''}`}
+        viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
+        role="img"
+        aria-label="Mapa interativo da região de Sinnoh"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        onPointerLeave={(event) => {
+          handlePointerEnd(event);
+          setHoveredId(null);
+        }}
+      >
+        <defs>
+          <pattern id="sinnoh-grid" width="80" height="80" patternUnits="userSpaceOnUse">
+            <path d="M 80 0 L 0 0 0 80" fill="none" style={{ stroke: 'var(--map-grid)' }} strokeWidth="1" />
+          </pattern>
+          <linearGradient id="sinnoh-sea" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" style={{ stopColor: 'var(--map-sea-1)' }} />
+            <stop offset="55%" style={{ stopColor: 'var(--map-sea-2)' }} />
+            <stop offset="100%" style={{ stopColor: 'var(--map-sea-3)' }} />
+          </linearGradient>
+          <linearGradient id="sinnoh-land" x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0%" style={{ stopColor: 'var(--map-land-1)' }} />
+            <stop offset="65%" style={{ stopColor: 'var(--map-land-2)' }} />
+            <stop offset="100%" style={{ stopColor: 'var(--map-land-3)' }} />
+          </linearGradient>
+          <linearGradient id="sinnoh-snow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" style={{ stopColor: 'var(--map-snow)', stopOpacity: 0.9 }} />
+            <stop offset="100%" style={{ stopColor: 'var(--map-snow)', stopOpacity: 0 }} />
+          </linearGradient>
+          <filter id="land-shadow" x="-5%" y="-5%" width="110%" height="110%">
+            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#07111c" floodOpacity="0.22" />
+          </filter>
+        </defs>
+
+        {/* Sea & Cartographic Graticule */}
+        <g pointerEvents="none">
+          <rect x="-200" y="-200" width="1400" height="1120" fill="url(#sinnoh-sea)" />
+          <rect x="0" y="0" width={SINNOH_VIEWBOX.width} height={SINNOH_VIEWBOX.height} fill="url(#sinnoh-grid)" />
+        </g>
+
+        {/* Subtle coastal bathymetry halos */}
+        <g className="sinnoh-coast-halo" pointerEvents="none" fill="none" style={{ stroke: 'var(--map-coast-halo)' }} strokeWidth="14" strokeLinejoin="round">
+          <path d="M 118 592 C 118 548, 128 505, 134 472 C 142 440, 178 446, 206 432 C 216 392, 212 344, 240 310 C 264 282, 294 268, 316 246 C 322 192, 320 132, 344 82 C 378 52, 444 54, 474 88 C 488 128, 474 198, 492 252 C 520 278, 578 286, 634 294 C 674 300, 728 320, 782 356 C 810 388, 816 440, 826 490 C 846 510, 886 520, 892 556 C 894 590, 846 594, 796 588 C 752 606, 686 632, 608 632 C 556 632, 514 622, 480 622 C 452 634, 444 674, 398 676 C 350 676, 336 646, 314 624 C 282 612, 252 622, 218 624 C 172 626, 126 620, 118 592 Z" />
+          <path d="M 636 258 C 632 196, 646 130, 684 90 C 734 52, 818 54, 858 98 C 884 146, 878 218, 852 268 C 814 296, 738 292, 672 282 C 648 278, 638 270, 636 258 Z" />
+          <path d="M 836 452 C 836 408, 848 364, 882 344 C 920 330, 954 352, 952 392 C 946 428, 916 462, 878 470 C 852 474, 838 466, 836 452 Z" />
+        </g>
+
+        {/* Sinnoh Landmasses */}
+        <g filter="url(#land-shadow)" pointerEvents="none">
+          {/* Mainland Sinnoh */}
+          <path
+            className="sinnoh-landmass"
+            d="M 118 592 C 118 548, 128 505, 134 472 C 142 440, 178 446, 206 432 C 216 392, 212 344, 240 310 C 264 282, 294 268, 316 246 C 322 192, 320 132, 344 82 C 378 52, 444 54, 474 88 C 488 128, 474 198, 492 252 C 520 278, 578 286, 634 294 C 674 300, 728 320, 782 356 C 810 388, 816 440, 826 490 C 846 510, 886 520, 892 556 C 894 590, 846 594, 796 588 C 752 606, 686 632, 608 632 C 556 632, 514 622, 480 622 C 452 634, 444 674, 398 676 C 350 676, 336 646, 314 624 C 282 612, 252 622, 218 624 C 172 626, 126 620, 118 592 Z"
+            fill="url(#sinnoh-land)"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Northern Snowpoint frost cap */}
+          <path
+            d="M 322 220 C 322 172, 322 126, 344 82 C 378 52, 444 54, 474 88 C 486 122, 476 174, 484 220 Z"
+            fill="url(#sinnoh-snow)"
+          />
+          {/* Battle Zone Northeast Island */}
+          <path
+            className="sinnoh-landmass"
+            d="M 636 258 C 632 196, 646 130, 684 90 C 734 52, 818 54, 858 98 C 884 146, 878 218, 852 268 C 814 296, 738 292, 672 282 C 648 278, 638 270, 636 258 Z"
+            fill="url(#sinnoh-land)"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Pokémon League Eastern Island */}
+          <path
+            className="sinnoh-landmass"
+            d="M 836 452 C 836 408, 848 364, 882 344 C 920 330, 954 352, 952 392 C 946 428, 916 462, 878 470 C 852 474, 838 466, 836 452 Z"
+            fill="url(#sinnoh-land)"
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+          />
+          {/* Iron Island */}
+          <path
+            className="sinnoh-landmass"
+            d="M 142 392 C 142 368, 162 356, 182 364 C 202 374, 200 408, 180 420 C 158 428, 142 414, 142 392 Z"
+            fill="url(#sinnoh-land)"
+            strokeWidth="2"
+          />
+          {/* Fullmoon Island */}
+          <path
+            className="sinnoh-landmass"
+            d="M 88 266 C 88 248, 102 238, 118 244 C 132 252, 130 278, 114 286 C 98 292, 88 282, 88 266 Z"
+            fill="url(#sinnoh-land)"
+            strokeWidth="2"
+          />
+        </g>
+
+        {/* Mt. Coronet central spine & Stark Mountain cartographic relief */}
+        <g className="sinnoh-relief" pointerEvents="none" fill="none" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+          {/* Mt. Coronet ridge */}
+          <path d="M 420 490 L 434 468 L 448 490" />
+          <path d="M 426 446 L 444 416 L 462 446" />
+          <path d="M 418 398 L 442 360 L 466 398" />
+          <path d="M 424 342 L 444 308 L 464 342" />
+          <path d="M 422 288 L 442 256 L 462 288" />
+          <path d="M 426 232 L 442 204 L 458 232" />
+          <path d="M 428 182 L 442 158 L 456 182" />
+          {/* Stark Mountain ridge */}
+          <path d="M 776 108 L 798 76 L 820 108" />
+          <path d="M 762 114 L 778 92 L 792 114" />
+        </g>
+
+        {/* The Three Lakes */}
+        <g className="sinnoh-lakes" pointerEvents="none" strokeWidth="1.5">
+          <ellipse cx="146" cy="556" rx="18" ry="13" />
+          <ellipse cx="366" cy="92" rx="19" ry="13" />
+          <ellipse cx="738" cy="516" rx="20" ry="14" />
+        </g>
+
+        {/* Subtle engraved region watermark labels */}
+        <g className="sinnoh-region-labels" pointerEvents="none">
+          <text x="444" y="298" textAnchor="middle">CORDILHEIRA CORONET</text>
+          <text x="752" y="218" textAnchor="middle">ZONA DE BATALHA</text>
+          <text x="90" y="458" textAnchor="middle">MAR DE SINNOH</text>
+        </g>
+
+        {/* Compass Rose in bottom-left sea */}
+        <g className="sinnoh-compass" transform="translate(68, 652)" pointerEvents="none">
+          <circle cx="0" cy="0" r="24" className="compass-ring" strokeWidth="1.1" />
+          <circle cx="0" cy="0" r="19" fill="none" className="compass-inner" strokeWidth="0.8" strokeDasharray="2 2" />
+          <polygon points="0,-21 4,-4 0,-7 -4,-4" className="compass-north" />
+          <polygon points="0,21 4,4 0,7 -4,4" className="compass-south" />
+          <polygon points="21,0 4,4 7,0 4,-4" className="compass-wing" opacity="0.65" />
+          <polygon points="-21,0 -4,4 -7,0 -4,-4" className="compass-wing" opacity="0.65" />
+          <text x="0" y="-27" textAnchor="middle" fontSize="9" fontWeight="700" className="compass-label">N</text>
+        </g>
+
+        {/* Non-encounter Reference Cities */}
+        <g className="sinnoh-ref-cities" pointerEvents="none">
+          {SINNOH_REFERENCE_CITIES.map((city) => {
+            const offset = labelOffset(city.labelPos ?? 'bottom', 10);
             return (
-              <button
-                key={item.id}
-                type="button"
-                data-testid={`map-dock-${item.id}`}
-                className={`map-dock-chip status-${info.status} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
-                aria-pressed={isSelected}
-                onClick={() => onSelect(item.id)}
-              >
-                <div className="map-dock-chip-top">
-                  <strong>{item.shortLabel}</strong>
-                  <span>{info.captured}/{info.total}</span>
-                </div>
-                <small>{item.subtitle}</small>
-                <div className="map-dock-chip-bar">
-                  <span style={{ width: `${info.percent}%` }} />
-                </div>
-              </button>
+              <g key={city.name} transform={`translate(${city.x}, ${city.y})`}>
+                <rect x="-3.5" y="-3.5" width="7" height="7" rx="1" className="ref-city-dot" strokeWidth="1.4" />
+                <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} className="ref-city-label">
+                  {city.name}
+                </text>
+              </g>
             );
           })}
+        </g>
+
+        {/* Interactive Routes (201–230) */}
+        <g className="sinnoh-routes-layer">
+          {SINNOH_MAP_ROUTES.map((route) => {
+            const loc = locationById.get(route.id);
+            const info = progressById.get(route.id);
+            if (!loc || !info) return null;
+            const isSelected = selectedId === route.id;
+            const isHovered = hoveredId === route.id;
+            const isVisible = visibleLocationIds.has(route.id);
+            const isDimmed = hasActiveFilter && !isVisible;
+            const pathD = pointsToSvgPath(route.path);
+
+            return (
+              <g
+                key={route.id}
+                data-map-interactive="true"
+                className={`map-route status-${info.status} ${route.water ? 'is-water' : ''} ${isSelected ? 'is-selected' : ''} ${isHovered ? 'is-hovered' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${loc.name} · ${info.captured} de ${info.total} capturados`}
+                aria-pressed={isSelected}
+                onClick={() => onSelect(route.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(route.id);
+                  }
+                }}
+                onMouseEnter={() => setHoveredId(route.id)}
+                onMouseLeave={() => setHoveredId((current) => (current === route.id ? null : current))}
+              >
+                {/* Generous invisible hit area */}
+                <path d={pathD} fill="none" stroke="transparent" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" />
+                {/* Route casing & inked stroke */}
+                <path d={pathD} className="map-route-casing" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                <path d={pathD} className="map-route-line" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                {/* Route number badge */}
+                <g data-testid={`map-route-${route.id}`} transform={`translate(${route.labelAt[0]}, ${route.labelAt[1]})`} className="map-route-pill">
+                  <rect x="-13" y="-8" width="26" height="16" rx="4" />
+                  <text x="0" y="3.2" textAnchor="middle">{route.shortLabel}</text>
+                </g>
+              </g>
+            );
+          })}
+        </g>
+
+        {/* Interactive Area & Landmark Nodes */}
+        <g className="sinnoh-nodes-layer">
+          {SINNOH_MAP_NODES.map((node) => {
+            const loc = locationById.get(node.id);
+            const info = progressById.get(node.id);
+            if (!loc || !info) return null;
+            const visual = getLocationVisual(loc);
+            const isSelected = selectedId === node.id;
+            const isHovered = hoveredId === node.id;
+            const isVisible = visibleLocationIds.has(node.id);
+            const isDimmed = hasActiveFilter && !isVisible;
+            const offset = labelOffset(node.labelPos ?? 'bottom', 13);
+
+            return (
+              <g
+                key={node.id}
+                data-testid={`map-node-${node.id}`}
+                data-map-interactive="true"
+                transform={`translate(${node.x}, ${node.y})`}
+                className={`map-node kind-${visual.kind} status-${info.status} ${isSelected ? 'is-selected' : ''} ${isHovered ? 'is-hovered' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
+                role="button"
+                tabIndex={0}
+                aria-label={`${getCompactLocationName(loc.name)} · ${info.captured} de ${info.total} capturados`}
+                aria-pressed={isSelected}
+                onClick={() => onSelect(node.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSelect(node.id);
+                  }
+                }}
+                onMouseEnter={() => setHoveredId(node.id)}
+                onMouseLeave={() => setHoveredId((current) => (current === node.id ? null : current))}
+              >
+                {/* Generous hit target */}
+                <circle cx="0" cy="0" r="14" fill="transparent" />
+                {/* Selection pulse halo */}
+                {isSelected && <circle cx="0" cy="0" r="11.5" className="map-node-ring" />}
+                {/* Marker shape by location kind */}
+                {visual.kind === 'city' ? (
+                  <circle cx="0" cy="0" r="6.5" className="map-node-marker" />
+                ) : visual.kind === 'dungeon' || visual.kind === 'cave' ? (
+                  <polygon points="0,-7.5 7.5,0 0,7.5 -7.5,0" className="map-node-marker" />
+                ) : (
+                  <rect x="-6" y="-6" width="12" height="12" rx="3" className="map-node-marker" />
+                )}
+                <text x={offset.dx} y={offset.dy} textAnchor={offset.anchor} className="map-node-label">
+                  {node.shortLabel}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+
+      {/* Hover Tooltip */}
+      {hoveredLocation && hoveredProgress && (
+        <div className="sinnoh-map-tooltip" role="status" aria-live="polite">
+          <div className="sinnoh-map-tooltip-head">
+            <strong>{getCompactLocationName(hoveredLocation.name)}</strong>
+            <span>{getLocationVisual(hoveredLocation).label}</span>
+          </div>
+          <div className="sinnoh-map-tooltip-meta">
+            <span>{hoveredProgress.captured}/{hoveredProgress.total} capturados</span>
+            <span>{hoveredProgress.percent}%</span>
+          </div>
+          <div className="sinnoh-map-tooltip-bar">
+            <span style={{ width: `${hoveredProgress.percent}%` }} />
+          </div>
         </div>
+      )}
+
+      {/* Map Legend */}
+      <div className="sinnoh-map-legend">
+        <span><i className="legend-dot unstarted" /> Não iniciado</span>
+        <span><i className="legend-dot partial" /> Em progresso</span>
+        <span><i className="legend-dot complete" /> 100% Completo</span>
+        <span><i className="legend-dot selected" /> Selecionado</span>
+      </div>
+    </div>
+  );
+}
+
+export function SinnohMapDock({
+  allLocations,
+  visibleLocationIds,
+  selectedId,
+  progress,
+  hasActiveFilter,
+  onSelect,
+}: SinnohMapProps) {
+  const locationById = useMemo(
+    () => new Map(allLocations.map((item) => [item.id, item])),
+    [allLocations],
+  );
+
+  const progressById = useMemo(() => {
+    const map = new Map<string, { captured: number; total: number; percent: number; status: CompletionStatus }>();
+    for (const loc of allLocations) {
+      const info = getLocationProgress(loc, progress);
+      map.set(loc.id, { ...info, status: getCompletionStatus(info.captured, info.total) });
+    }
+    return map;
+  }, [allLocations, progress]);
+
+  return (
+    <div className="sinnoh-map-dock" aria-label="Zonas especiais e eventos de Sinnoh">
+      <div className="sinnoh-map-dock-header">
+        <Sparkles size={14} />
+        <span>Zonas Especiais e Eventos</span>
+      </div>
+      <div className="sinnoh-map-dock-grid">
+        {SINNOH_MAP_DOCK.map((item) => {
+          const loc = locationById.get(item.id);
+          const info = progressById.get(item.id);
+          if (!loc || !info) return null;
+          const isSelected = selectedId === item.id;
+          const isDimmed = hasActiveFilter && !visibleLocationIds.has(item.id);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`map-dock-${item.id}`}
+              className={`map-dock-chip status-${info.status} ${isSelected ? 'is-selected' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
+              aria-pressed={isSelected}
+              onClick={() => onSelect(item.id)}
+            >
+              <div className="map-dock-chip-top">
+                <strong>{item.shortLabel}</strong>
+                <span>{info.captured}/{info.total}</span>
+              </div>
+              <small>{item.subtitle}</small>
+              <div className="map-dock-chip-bar">
+                <span style={{ width: `${info.percent}%` }} />
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
