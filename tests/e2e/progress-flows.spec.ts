@@ -14,6 +14,7 @@ test('keeps a capture synchronized when moving from locations to National Dex', 
 
 test('applies the version filter without changing the route progress denominator', async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
   const routeHeader = page.locator('[data-testid^="location-header-"]').first();
   const beforeProgress = (await routeHeader.innerText()).match(/\d+\/\d+ capturados/)?.[0] ?? '';
   await page.getByLabel('Versão').selectOption('BD');

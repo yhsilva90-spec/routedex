@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArchiveRestore, Check, ChevronDown, ChevronRight, CircleHelp, Download, Filter, Map as MapIcon,
+  ArchiveRestore, Check, ChevronDown, ChevronRight, CircleHelp, Download, Filter, LayoutList, Map as MapIcon,
   Medal, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Route, Search, Settings2, ShieldCheck, Sparkles, Sun, Sunrise, Trophy, Upload,
 } from 'lucide-react';
 import { acquisitions, eliteFour, gymLeaders, locations, pokemon, pokemonById, postgame, sinnohPokemon, spriteUrl, tms } from './data';
@@ -14,6 +14,7 @@ import { getCompactLocationName, getLocationVisual, type LocationVisualKind } fr
 import { getPokemonTypeTone } from './domain/typeVisuals';
 import { loadStoredProgress, requestPersistentBrowserStorage, saveStoredProgress } from './domain/storage';
 import { CaveIcon, CityIcon, ChecklistIcon, CompassIcon, DungeonIcon, FishingEncounterIcon, ForestIcon, GrassEncounterIcon, IslandIcon, JournalIcon, LeagueBadgeIcon, MapAtlasIcon, ParkIcon, PokedexIcon, RadarEncounterIcon, RoutePathIcon, SurfEncounterIcon, SwarmEncounterIcon, TmScrollIcon, WaterIcon } from './ui/icons';
+import { SinnohMap } from './ui/SinnohMap';
 
 type Tab = 'locations' | 'sinnoh' | 'national' | 'league' | 'postgame' | 'tms';
 type VersionFilter = GameVersion | 'all';
@@ -115,7 +116,12 @@ function App() {
         <main className="main-content">
           <div className="page-intro">
             <div><div className="eyebrow">{tab === 'locations' ? 'GUIA DE CAMPO DE SINNOH' : 'CADERNETA DE PROGRESSO'}</div><h1>{tabTitle(tab)}</h1><p>{tabDescription(tab)}</p></div>
-            <div className="summary-pills"><SummaryPill label="Sinnoh" value={`${sinnohCaught}/151`} /><SummaryPill label="Liga" value={`${gymDone + eliteFourDone}/12`} /><SummaryPill label="Pós-jogo" value={`${postgameDone}/${postgame.length}`} /><SummaryPill label="TMs" value={`${tmDone}/${tms.length}`} /></div>
+            <div className="summary-pills">
+              <SummaryPill label="Sinnoh" value={`${sinnohCaught}/151`} percent={Math.round((sinnohCaught / 151) * 100)} />
+              <SummaryPill label="Liga" value={`${gymDone + eliteFourDone}/12`} percent={Math.round(((gymDone + eliteFourDone) / 12) * 100)} />
+              <SummaryPill label="Pós-jogo" value={`${postgameDone}/${postgame.length}`} percent={Math.round((postgameDone / postgame.length) * 100)} />
+              <SummaryPill label="TMs" value={`${tmDone}/${tms.length}`} percent={Math.round((tmDone / tms.length) * 100)} />
+            </div>
           </div>
           {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, toggleEncounter }} />}
           {tab === 'sinnoh' && <DexView items={sinnohPokemon} progress={progress} onToggle={toggleEncounter} title="Sinnoh" />}
@@ -133,10 +139,13 @@ function NavButton({ active, onClick, icon, label, badge }: { active: boolean; o
   return <button data-testid={`nav-${label.toLowerCase().replace(/ /g, '-')}`} className={`nav-item ${active ? 'active' : ''}`} title={label} aria-label={label} onClick={onClick}>{icon}<span>{label}</span><small>{badge}</small></button>;
 }
 
-function SummaryPill({ label, value }: { label: string; value: string }) { return <div className="summary-pill"><span>{label}</span><strong>{value}</strong></div>; }
+function SummaryPill({ label, value, percent = 0 }: { label: string; value: string; percent?: number }) {
+  return <div className="summary-pill"><span>{label}</span><strong>{value}</strong><div className="summary-pill-bar"><i style={{ width: `${percent}%` }} /></div></div>;
+}
 
 function LocationsView(props: { query: string; setQuery: (value: string) => void; version: VersionFilter; setVersion: (value: VersionFilter) => void; time: TimeFilter; setTime: (value: TimeFilter) => void; status: 'all' | 'open' | 'complete'; setStatus: (value: 'all' | 'open' | 'complete') => void; expanded: string | null; setExpanded: (value: string | null) => void; progress: ProgressState; toggleEncounter: (encounter: Encounter) => void }) {
   const { query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, toggleEncounter } = props;
+  const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [closing, setClosing] = useState<string | null>(null);
   const [locationColumns, setLocationColumns] = useState(() => getLocationGridColumns(window.innerWidth));
   useEffect(() => {
@@ -145,12 +154,12 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
     return () => window.removeEventListener('resize', handleResize);
   }, []);
   useEffect(() => {
-    if (!expanded || window.innerWidth > 600) return;
+    if (viewMode !== 'list' || !expanded || window.innerWidth > 600) return;
     const frame = window.requestAnimationFrame(() => {
       document.querySelector<HTMLElement>(`[data-testid="location-card-${expanded}-expanded"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [expanded]);
+  }, [expanded, viewMode]);
   const toggleLocation = (locationId: string) => {
     if (expanded === locationId) {
       setClosing(locationId);
@@ -168,16 +177,110 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
     const statusMatches = status === 'all' || (status === 'complete' ? progressInfo.percent === 100 : progressInfo.percent < 100);
     return locationMatches && statusMatches;
   });
+  const visibleLocationIds = useMemo(() => new Set(visibleLocations.map((item) => item.id)), [visibleLocations]);
+  const hasActiveFilter = Boolean(normalizedQuery) || status !== 'all';
+  const activeMapLocation = useMemo(() => {
+    const selected = expanded ? locations.find((item) => item.id === expanded) : null;
+    if (selected && (!hasActiveFilter || visibleLocationIds.has(selected.id))) return selected;
+    return visibleLocations[0] ?? locations[0] ?? null;
+  }, [expanded, hasActiveFilter, visibleLocationIds, visibleLocations]);
+
+  const handleMapSelect = (locationId: string) => {
+    setClosing(null);
+    setExpanded(locationId);
+    if (window.innerWidth <= 1080) {
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[data-testid="map-detail-panel"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  };
+
   return <>
     <div className="toolbar"><label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar Pokémon ou localização..." /></label><div className="toolbar-label"><Filter size={15} /> Filtros</div><FilterSelect label="Versão" value={version} onChange={(value) => setVersion(value as VersionFilter)} options={[['all', 'BD + SP'], ['BD', 'Brilliant Diamond'], ['SP', 'Shining Pearl']]} /><FilterSelect label="Horário" value={time} onChange={(value) => setTime(value as TimeFilter)} options={[['all', 'Qualquer horário'], ['morning', 'Manhã'], ['day', 'Dia'], ['night', 'Noite'], ['unknown', 'Não confirmado']]} /><FilterSelect label="Status" value={status} onChange={(value) => setStatus(value as typeof status)} options={[['all', 'Todos'], ['open', 'Em aberto'], ['complete', 'Completos']]} /></div>
-    <div className="location-count">{visibleLocations.length} localidades · checks compartilhados globalmente</div><div className="time-legend"><span><Sunrise size={13} /> manhã</span><span><Sun size={13} /> dia</span><span><Moon size={13} /> noite</span><span><CircleHelp size={13} /> não confirmado</span></div>
-    {categories.map(({ key, label, icon: Icon }) => {
-      const group = visibleLocations.filter((location) => location.category === key);
-      if (!group.length) return null;
-      const rows = Array.from({ length: Math.ceil(group.length / locationColumns) }, (_, index) => group.slice(index * locationColumns, index * locationColumns + locationColumns));
-      return <section className="location-section" key={key}><div className="section-heading"><div><Icon size={17} /><h2>{label}</h2></div><span>{group.length}</span></div><div className="location-grid">{rows.map((row, rowIndex) => { const expandedLocation = row.find((location) => location.id === expanded) ?? (closing ? row.find((location) => location.id === closing) : undefined); return <div className={`location-row-group ${expandedLocation ? 'has-expanded-panel' : ''}`} style={{ gap: `${expandedRouteLayout.panelGapPx}px` }} key={`${key}-${rowIndex}`}><div className={`location-row ${row.length === 1 ? 'single-location-row' : ''}`}>{row.map((location) => <LocationCard key={location.id} location={location} progress={progress} version={version} time={time} query={normalizedQuery} selected={expanded === location.id || closing === location.id} onToggleOpen={() => toggleLocation(location.id)} onToggle={toggleEncounter} />)}</div>{expandedLocation && <LocationCard key={`${expandedLocation.id}-expanded`} location={expandedLocation} progress={progress} version={version} time={time} query={normalizedQuery} selected expandedPanel closing={closing === expandedLocation.id} onToggleOpen={() => toggleLocation(expandedLocation.id)} onToggle={toggleEncounter} />}</div>; })}</div></section>;
-    })}
+    <div className="locations-subbar">
+      <div className="locations-subbar-meta">
+        <div className="location-count">{visibleLocations.length} localidades · checks compartilhados globalmente</div>
+        <div className="time-legend"><span><Sunrise size={13} /> manhã</span><span><Sun size={13} /> dia</span><span><Moon size={13} /> noite</span><span><CircleHelp size={13} /> não confirmado</span></div>
+      </div>
+      <div className="view-mode-switch" role="group" aria-label="Modo de visualização das localizações">
+        <button type="button" data-testid="view-mode-map" className={`view-mode-btn ${viewMode === 'map' ? 'active' : ''}`} aria-pressed={viewMode === 'map'} onClick={() => setViewMode('map')}><MapIcon size={14} /> Mapa</button>
+        <button type="button" data-testid="view-mode-list" className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><LayoutList size={14} /> Lista</button>
+      </div>
+    </div>
+    {viewMode === 'map' ? (
+      <div className="map-workspace">
+        <SinnohMap
+          allLocations={locations}
+          visibleLocationIds={visibleLocationIds}
+          selectedId={activeMapLocation?.id ?? null}
+          progress={progress}
+          hasActiveFilter={hasActiveFilter}
+          onSelect={handleMapSelect}
+        />
+        {activeMapLocation && (
+          <MapLocationDetail
+            location={activeMapLocation}
+            progress={progress}
+            version={version}
+            time={time}
+            query={normalizedQuery}
+            onToggle={toggleEncounter}
+          />
+        )}
+      </div>
+    ) : (
+      categories.map(({ key, label, icon: Icon }) => {
+        const group = visibleLocations.filter((location) => location.category === key);
+        if (!group.length) return null;
+        const rows = Array.from({ length: Math.ceil(group.length / locationColumns) }, (_, index) => group.slice(index * locationColumns, index * locationColumns + locationColumns));
+        return <section className="location-section" key={key}><div className="section-heading"><div><Icon size={17} /><h2>{label}</h2></div><span>{group.length}</span></div><div className="location-grid">{rows.map((row, rowIndex) => { const expandedLocation = row.find((location) => location.id === expanded) ?? (closing ? row.find((location) => location.id === closing) : undefined); return <div className={`location-row-group ${expandedLocation ? 'has-expanded-panel' : ''}`} style={{ gap: `${expandedRouteLayout.panelGapPx}px` }} key={`${key}-${rowIndex}`}><div className={`location-row ${row.length === 1 ? 'single-location-row' : ''}`}>{row.map((location) => <LocationCard key={location.id} location={location} progress={progress} version={version} time={time} query={normalizedQuery} selected={expanded === location.id || closing === location.id} onToggleOpen={() => toggleLocation(location.id)} onToggle={toggleEncounter} />)}</div>{expandedLocation && <LocationCard key={`${expandedLocation.id}-expanded`} location={expandedLocation} progress={progress} version={version} time={time} query={normalizedQuery} selected expandedPanel closing={closing === expandedLocation.id} onToggleOpen={() => toggleLocation(expandedLocation.id)} onToggle={toggleEncounter} />}</div>; })}</div></section>;
+      })
+    )}
   </>;
+}
+
+function MapLocationDetail({ location, progress, version, time, query, onToggle }: { location: Location; progress: ProgressState; version: VersionFilter; time: TimeFilter; query: string; onToggle: (encounter: Encounter) => void }) {
+  const locationProgress = getLocationProgress(location, progress);
+  const locationVisual = getLocationVisual(location);
+  const merged = mergeEncounters(location.encounters);
+  const filtered = filterEncounters(merged, { version, time }).filter((item) => !query || pokemonById.get(item.pokemonId)?.name.toLowerCase().includes(query) || location.name.toLowerCase().includes(query));
+  const methodGroups = groupEncountersByMethod(filtered);
+  const displayName = getCompactLocationName(location.name);
+
+  return (
+    <aside className="map-detail-panel" data-testid="map-detail-panel" aria-label={`Encontros em ${displayName}`}>
+      <div className="map-detail-header">
+        <div className={`location-icon location-icon-${locationVisual.kind}`}>{locationIconForKind(locationVisual.kind)}</div>
+        <div className="map-detail-title">
+          <div className="map-detail-eyebrow">{locationVisual.label}</div>
+          <h2 title={location.name}>{displayName}</h2>
+          <div className="map-detail-progress-row">
+            <span>{locationProgress.captured}/{locationProgress.total} capturados</span>
+            <strong>{locationProgress.percent}%</strong>
+          </div>
+          <div className="map-detail-progress-bar"><span style={{ width: `${locationProgress.percent}%` }} /></div>
+        </div>
+      </div>
+      <div className="map-detail-body">
+        {methodGroups.length ? methodGroups.map((group) => {
+          const groupCaptured = group.encounters.filter((encounter) => progress.capturedPokemon[encounter.pokemonId]).length;
+          return (
+            <section className="method-group map-detail-method" key={group.key}>
+              <h3>
+                <span className="method-heading-label">{methodIconForLabel(group.label)}{group.label}</span>
+                <span className="method-group-progress">{groupCaptured}/{group.encounters.length}</span>
+              </h3>
+              <div className="map-detail-encounters">
+                {group.encounters.map((encounter) => (
+                  <EncounterRow key={encounter.id} encounter={encounter} progress={progress} time={time} onToggle={onToggle} />
+                ))}
+              </div>
+            </section>
+          );
+        }) : <div className="empty-state">Nenhum encontro corresponde aos filtros nesta localização.</div>}
+      </div>
+    </aside>
+  );
 }
 
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: string[][] }) { return <label data-testid={`filter-${label.toLowerCase()}`} className="filter-select"><span>{label}</span><select value={value} onChange={(event) => onChange(event.target.value)}>{options.map(([option, text]) => <option value={option} key={option}>{text}</option>)}</select></label>; }
@@ -266,7 +369,7 @@ function LeagueSection({ title, icon, count, items, state, onToggle }: { title: 
 function LeagueCard({ member, checked, onToggle }: { member: LeagueMember; checked: boolean; onToggle: () => void }) {
   const initials = member.name.split(' ').map((part) => part[0]).join('').slice(0, 2);
   const toggle = () => onToggle();
-  return <article className={`league-card ${checked ? 'done' : ''}`} role="button" tabIndex={0} aria-pressed={checked} aria-label={`${checked ? 'Desmarcar' : 'Marcar'} batalha contra ${member.name}`} onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}><div className="league-card-heading"><span>{member.kind === 'gym' ? `Ginásio ${member.order}` : `Elite ${member.order}`}</span><span className="league-specialty">{member.specialty}</span></div><div className="league-card-body"><div className="league-portrait"><span>{initials}</span><img src={member.leaderImage} alt={`Arte de ${member.name}`} onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div><div className="league-copy"><strong>{member.name}</strong>{member.city && <span>{member.city}</span>}{member.badgeName && <small>{member.badgeName}</small>}</div>{member.badgeImage && <div className="league-badge"><img src={member.badgeImage} alt={member.badgeName ?? 'Insígnia'} onError={(event) => { event.currentTarget.style.display = 'none'; }} /><span>Insígnia</span></div>}<label className="league-check" onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={checked} onChange={toggle} /><span>{checked ? <PokeballIcon /> : <Check size={15} />}</span><em>{checked ? 'Batalhado' : 'Marcar'}</em></label></div></article>;
+  return <article className={`league-card ${checked ? 'done' : ''}`} role="button" tabIndex={0} aria-pressed={checked} aria-label={`${checked ? 'Desmarcar' : 'Marcar'} batalha contra ${member.name}`} onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}><div className="league-card-heading"><span>{member.kind === 'gym' ? `Ginásio ${member.order}` : `Elite ${member.order}`}</span><span className={`league-specialty type-chip type-${getPokemonTypeTone(member.specialty)}`}>{member.specialty}</span></div><div className="league-card-body"><div className="league-portrait"><span>{initials}</span><img src={member.leaderImage} alt={`Arte de ${member.name}`} onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div><div className="league-copy"><strong>{member.name}</strong>{member.city && <span>{member.city}</span>}{member.badgeName && <small>{member.badgeName}</small>}</div>{member.badgeImage && <div className="league-badge"><img src={member.badgeImage} alt={member.badgeName ?? 'Insígnia'} onError={(event) => { event.currentTarget.style.display = 'none'; }} /><span>Insígnia</span></div>}<label className="league-check" onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={checked} onChange={toggle} /><span>{checked ? <PokeballIcon /> : <Check size={15} />}</span><em>{checked ? 'Batalhado' : 'Marcar'}</em></label></div></article>;
 }
 
 function tabTitle(tab: Tab) { return ({ locations: 'Localizações', sinnoh: 'Sinnoh Dex', national: 'National Dex', league: 'Ginásios e Elite Four', postgame: 'Checklist pós-jogo', tms: 'Localizações de TMs' })[tab]; }

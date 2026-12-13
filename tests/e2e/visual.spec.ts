@@ -71,6 +71,7 @@ test('uses a valid direct asset for every gym and Elite Four portrait', async ({
 test('uses four route columns on ultra-wide screens', async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1080 });
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
   const firstRouteRow = page.locator('.location-row').first();
   await expect(firstRouteRow).toBeVisible();
   expect(await firstRouteRow.locator(':scope > .location-card').count()).toBe(4);
@@ -135,6 +136,7 @@ test('gives mobile search and filters dedicated rows', async ({ page }) => {
 test('stacks encounters one per line inside a mobile method group', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
   await page.getByRole('button', { name: /Route 209/ }).click();
 
   const methodRow = page.locator('.encounter-packed-row.row-3').first();
@@ -146,6 +148,7 @@ test('stacks encounters one per line inside a mobile method group', async ({ pag
 test('stacks two encounters one per line inside a mobile method group', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
 
   const methodRow = page.locator('.encounter-packed-row.row-2').first();
   await expect(methodRow).toBeVisible();
@@ -156,6 +159,7 @@ test('stacks two encounters one per line inside a mobile method group', async ({
 test('gives a remainder encounter the full mobile row width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
   await page.getByRole('button', { name: /Route 210/ }).click();
 
   const remainderRow = page.locator('.method-group-wide .encounter-packed-row.row-1').first();
@@ -177,6 +181,7 @@ test('gives a remainder encounter the full mobile row width', async ({ page }) =
 test('removes packed group dividers on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
   await page.getByRole('button', { name: /Route 210/ }).click();
 
   const packedRow = page.locator('.method-group-wide .encounter-packed-row').first();

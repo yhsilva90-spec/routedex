@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('opens and closes a location without losing the route grid', async ({ page }) => {
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
   const firstLocation = page.locator('[data-testid^="location-header-"]').first();
   await expect(firstLocation).toBeVisible();
   const locationId = await firstLocation.getAttribute('data-testid');
@@ -10,6 +11,21 @@ test('opens and closes a location without losing the route grid', async ({ page 
   await expect(page.locator('[data-testid$="-expanded"]')).toHaveCount(0, { timeout: 1_000 });
   await firstLocation.click();
   await expect(page.locator('[data-testid$="-expanded"]').first()).toBeVisible();
+});
+
+test('selects routes and special zones on the interactive Sinnoh map', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('sinnoh-map')).toBeVisible();
+  await expect(page.getByTestId('map-detail-panel')).toContainText('Route 201');
+
+  await page.getByTestId('map-route-route-210').click();
+  await expect(page.getByTestId('map-detail-panel')).toContainText('Route 210');
+
+  await page.getByTestId('map-dock-grand-underground').click();
+  await expect(page.getByTestId('map-detail-panel')).toContainText('Grand Underground');
+
+  await page.getByTestId('view-mode-list').click();
+  await expect(page.locator('[data-testid^="location-header-"]').first()).toBeVisible();
 });
 
 test('captures a Pokémon from the full encounter row and persists after reload', async ({ page }) => {
@@ -68,6 +84,7 @@ test('scrolls the opened location into view on mobile', async ({ page }) => {
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
+  await page.getByTestId('view-mode-list').click();
 
   const locationHeader = page.locator('[data-testid^="location-header-"]').nth(2);
   const locationTestId = await locationHeader.getAttribute('data-testid');
