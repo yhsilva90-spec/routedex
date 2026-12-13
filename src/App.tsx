@@ -13,8 +13,8 @@ import { getAcquisitionGroupLabel } from './domain/acquisitions';
 import { getCompactLocationName, getLocationVisual, type LocationVisualKind } from './domain/locationVisuals';
 import { getPokemonTypeTone } from './domain/typeVisuals';
 import { loadStoredProgress, requestPersistentBrowserStorage, saveStoredProgress } from './domain/storage';
-import { loadStoredTheme, resolveInitialTheme, saveStoredTheme, type ThemeMode } from './domain/theme';
-import { CaveIcon, CityIcon, ChecklistIcon, CompassIcon, DungeonIcon, FishingEncounterIcon, ForestIcon, GrassEncounterIcon, IslandIcon, JournalIcon, LeagueBadgeIcon, MapAtlasIcon, ParkIcon, PokedexIcon, RadarEncounterIcon, RoutePathIcon, SurfEncounterIcon, SwarmEncounterIcon, TmScrollIcon, WaterIcon } from './ui/icons';
+import { cycleThemePreference, getLegendaryTheme, loadThemePreference, resolveTheme, saveThemePreference, type ThemeMode, type ThemePreference } from './domain/theme';
+import { CaveIcon, CityIcon, ChecklistIcon, CompassIcon, DialgaCrestIcon, DungeonIcon, FishingEncounterIcon, ForestIcon, GrassEncounterIcon, IslandIcon, LeagueBadgeIcon, MapAtlasIcon, PalkiaCrestIcon, ParkIcon, PokedexIcon, RadarEncounterIcon, RoutePathIcon, SurfEncounterIcon, SwarmEncounterIcon, TmScrollIcon, WaterIcon } from './ui/icons';
 import { SinnohMap, SinnohMapDock } from './ui/SinnohMap';
 
 type Tab = 'locations' | 'sinnoh' | 'national' | 'league' | 'postgame' | 'tms';
@@ -35,18 +35,20 @@ function loadProgress(): ProgressState {
   }
 }
 
-function loadInitialTheme(): ThemeMode {
-  const prefersDark = Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+function loadInitialThemePreference(): ThemePreference {
   try {
-    return resolveInitialTheme(window.localStorage, prefersDark);
+    return loadThemePreference(window.localStorage);
   } catch {
-    return prefersDark ? 'dark' : 'light';
+    return 'system';
   }
 }
 
 function App() {
   const [tab, setTab] = useState<Tab>('locations');
-  const [theme, setTheme] = useState<ThemeMode>(loadInitialTheme);
+  const [prefersDark, setPrefersDark] = useState<boolean>(() => Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
+  const [themePreference, setThemePreference] = useState<ThemePreference>(loadInitialThemePreference);
+  const theme: ThemeMode = resolveTheme(themePreference, prefersDark);
+  const legendary = getLegendaryTheme(theme);
   const [progress, setProgress] = useState<ProgressState>(loadProgress);
   const [query, setQuery] = useState('');
   const [version, setVersion] = useState<VersionFilter>('all');
@@ -61,19 +63,24 @@ function App() {
   }, [progress]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.themeMode = themePreference;
+    document.documentElement.dataset.legendary = legendary;
     document.documentElement.style.colorScheme = theme;
-  }, [theme]);
+
+    const themeMetas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    themeMetas.forEach((meta) => {
+      if (themePreference === 'system') {
+        meta.content = meta.media.includes('dark') ? '#050d1a' : '#ffffff';
+      } else {
+        meta.content = theme === 'dark' ? '#050d1a' : '#ffffff';
+      }
+    });
+  }, [theme, themePreference, legendary]);
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
     if (!media) return;
     const handleChange = (event: MediaQueryListEvent) => {
-      try {
-        if (loadStoredTheme(window.localStorage) === null) {
-          setTheme(event.matches ? 'dark' : 'light');
-        }
-      } catch {
-        setTheme(event.matches ? 'dark' : 'light');
-      }
+      setPrefersDark(event.matches);
     };
     media.addEventListener?.('change', handleChange);
     return () => media.removeEventListener?.('change', handleChange);
@@ -82,9 +89,9 @@ function App() {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'auto' }); }, [tab]);
 
   const toggleTheme = () => {
-    setTheme((current) => {
-      const next: ThemeMode = current === 'dark' ? 'light' : 'dark';
-      saveStoredTheme(window.localStorage, next);
+    setThemePreference((current) => {
+      const next = cycleThemePreference(current, prefersDark);
+      saveThemePreference(window.localStorage, next);
       return next;
     });
   };
@@ -128,24 +135,38 @@ function App() {
     reader.readAsText(file);
   };
 
+  const nextPreference = cycleThemePreference(themePreference, prefersDark);
+  const currentThemeLabel = themePreference === 'system'
+    ? `Tema automático do dispositivo (${theme === 'dark' ? 'Dialga · Escuro' : 'Palkia · Claro'})`
+    : theme === 'dark'
+      ? 'Tema Dialga (Escuro)'
+      : 'Tema Palkia (Claro)';
+  const nextThemeLabel = nextPreference === 'system'
+    ? 'voltar ao modo automático do dispositivo'
+    : nextPreference === 'dark'
+      ? 'mudar para Dialga (Escuro)'
+      : 'mudar para Palkia (Claro)';
+  const themeActionLabel = `${currentThemeLabel}. Clique para ${nextThemeLabel}`;
+
   return (
     <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
       <header className="topbar">
         <div className="brand-lockup">
-          <div className="brand-mark"><JournalIcon size={22} /></div>
-          <div><div className="brand-name">RouteDex</div><div className="brand-subtitle">Caderneta de Sinnoh</div></div>
+          <div className="brand-mark">{theme === 'dark' ? <DialgaCrestIcon size={22} /> : <PalkiaCrestIcon size={22} />}</div>
+          <div><div className="brand-name">RouteDex</div><div className="brand-subtitle">{theme === 'dark' ? 'Sinnoh · Edição Dialga' : 'Sinnoh · Edição Palkia'}</div></div>
         </div>
         <div className="topbar-actions">
           <button
             type="button"
             data-testid="theme-toggle"
-            className="ghost-button theme-toggle-btn"
-            aria-label={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
-            title={theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+            className={`ghost-button theme-toggle-btn ${themePreference === 'system' ? 'is-auto' : ''}`}
+            aria-label={themeActionLabel}
+            title={themeActionLabel}
             onClick={toggleTheme}
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            <span>{theme === 'dark' ? 'Claro' : 'Escuro'}</span>
+            {theme === 'dark' ? <DialgaCrestIcon size={16} /> : <PalkiaCrestIcon size={16} />}
+            <span>{themePreference === 'system' ? `Auto · ${theme === 'dark' ? 'Dialga' : 'Palkia'}` : theme === 'dark' ? 'Dialga' : 'Palkia'}</span>
+            {themePreference === 'system' && <i className="theme-auto-dot" aria-hidden="true" />}
           </button>
           <button type="button" className="ghost-button" aria-label="Exportar backup" title="Exportar backup" onClick={downloadBackup}><Download size={16} /><span>Exportar</span></button>
           <button type="button" className="ghost-button" aria-label="Importar backup" title="Importar backup" onClick={() => importRef.current?.click()}><Upload size={16} /><span>Importar</span></button>
@@ -175,7 +196,7 @@ function App() {
 
         <main className="main-content">
           <div className="page-intro">
-            <div><div className="eyebrow">{tab === 'locations' ? 'GUIA DE CAMPO DE SINNOH' : 'CADERNETA DE PROGRESSO'}</div><h1>{tabTitle(tab)}</h1><p>{tabDescription(tab)}</p></div>
+            <div><div className="eyebrow">{tab === 'locations' ? (theme === 'dark' ? 'ATLAS TEMPORAL · DIALGA' : 'ATLAS ESPACIAL · PALKIA') : 'CADERNETA DE PROGRESSO'}</div><h1>{tabTitle(tab)}</h1><p>{tabDescription(tab)}</p></div>
             <div className="summary-pills">
               <SummaryPill label="Sinnoh" value={`${sinnohCaught}/151`} percent={Math.round((sinnohCaught / 151) * 100)} />
               <SummaryPill label="Liga" value={`${gymDone + eliteFourDone}/12`} percent={Math.round(((gymDone + eliteFourDone) / 12) * 100)} />

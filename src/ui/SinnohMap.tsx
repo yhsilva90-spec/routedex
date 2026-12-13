@@ -62,20 +62,20 @@ const MAP_PALETTE: Record<ThemeMode, {
   landStroke: string;
 }> = {
   light: {
-    sea: ['#a5d2e4', '#8cc1d9', '#75aecb'],
-    land: ['#eff1dc', '#e5e7ca', '#d9ddba'],
-    snow: '#f2f9fd',
-    grid: 'rgba(15, 58, 92, 0.09)',
-    coastHalo: 'rgba(255, 255, 255, 0.58)',
-    landStroke: '#1d3d56',
+    sea: ['#bddff3', '#9ecbe7', '#83b9dc'],
+    land: ['#fcfafe', '#f4eff8', '#eae2f0'],
+    snow: '#f2f9ff',
+    grid: 'rgba(54, 34, 72, 0.065)',
+    coastHalo: 'rgba(255, 255, 255, 0.78)',
+    landStroke: '#3b294f',
   },
   dark: {
-    sea: ['#05111d', '#08192b', '#0b2238'],
-    land: ['#243d4c', '#1e3545', '#192e3d'],
-    snow: '#4f7996',
-    grid: 'rgba(120, 184, 235, 0.08)',
-    coastHalo: 'rgba(94, 182, 235, 0.24)',
-    landStroke: '#6ba5c9',
+    sea: ['#030d19', '#061426', '#0a1f38'],
+    land: ['#1d344e', '#172b42', '#122236'],
+    snow: '#4e7ea1',
+    grid: 'rgba(92, 196, 255, 0.08)',
+    coastHalo: 'rgba(56, 210, 255, 0.28)',
+    landStroke: '#62b6e6',
   },
 };
 

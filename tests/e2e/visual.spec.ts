@@ -8,6 +8,11 @@ const viewports = [
   { name: 'mobile', width: 390, height: 844 },
 ];
 
+async function openApp(page: import('@playwright/test').Page) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('RouteDex', { exact: true })).toBeVisible();
+}
+
 test('captures responsive visual checkpoints and layout health metrics', async ({ page }) => {
   const outputDir = resolve('artifacts/qa/visual');
   mkdirSync(outputDir, { recursive: true });
@@ -15,8 +20,7 @@ test('captures responsive visual checkpoints and layout health metrics', async (
 
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
-    await page.goto('/');
-    await expect(page.getByText('RouteDex', { exact: true })).toBeVisible();
+    await openApp(page);
     const metrics = await page.evaluate(() => ({
       viewportWidth: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
@@ -70,7 +74,7 @@ test('uses a valid direct asset for every gym and Elite Four portrait', async ({
 
 test('uses four route columns on ultra-wide screens', async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1080 });
-  await page.goto('/');
+  await openApp(page);
   await page.getByTestId('view-mode-list').click();
   const firstRouteRow = page.locator('.location-row').first();
   await expect(firstRouteRow).toBeVisible();
@@ -79,7 +83,7 @@ test('uses four route columns on ultra-wide screens', async ({ page }) => {
 
 test('keeps encounter sprites large enough to preserve pixel detail', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
+  await openApp(page);
   const encounterSpriteSize = await page.locator('.encounter-row > img').first().evaluate((image) => image.getBoundingClientRect().width);
   expect(encounterSpriteSize).toBeGreaterThanOrEqual(56);
 
@@ -90,7 +94,7 @@ test('keeps encounter sprites large enough to preserve pixel detail', async ({ p
 
 test('uses a compact mobile navigation without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
 
   const collapsed = await page.evaluate(() => {
     const nav = document.querySelector('.nav-list');
@@ -120,7 +124,7 @@ test('uses a compact mobile navigation without horizontal overflow', async ({ pa
 
 test('gives mobile search and filters dedicated rows', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
 
   const layout = await page.evaluate(() => ({
     toolbarDisplay: getComputedStyle(document.querySelector('.toolbar')!).display,
@@ -135,7 +139,7 @@ test('gives mobile search and filters dedicated rows', async ({ page }) => {
 
 test('stacks encounters one per line inside a mobile method group', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
   await page.getByTestId('view-mode-list').click();
   await page.getByRole('button', { name: /Route 209/ }).click();
 
@@ -147,7 +151,7 @@ test('stacks encounters one per line inside a mobile method group', async ({ pag
 
 test('stacks two encounters one per line inside a mobile method group', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
   await page.getByTestId('view-mode-list').click();
 
   const methodRow = page.locator('.encounter-packed-row.row-2').first();
@@ -158,7 +162,7 @@ test('stacks two encounters one per line inside a mobile method group', async ({
 
 test('gives a remainder encounter the full mobile row width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
   await page.getByTestId('view-mode-list').click();
   await page.getByRole('button', { name: /Route 210/ }).click();
 
@@ -180,7 +184,7 @@ test('gives a remainder encounter the full mobile row width', async ({ page }) =
 
 test('removes packed group dividers on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
   await page.getByTestId('view-mode-list').click();
   await page.getByRole('button', { name: /Route 210/ }).click();
 
@@ -195,7 +199,7 @@ test('renders dark mode cleanly on mobile with readable map contrast', async ({ 
   mkdirSync(resolve('artifacts/qa/visual'), { recursive: true });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
 
   await expect(page.getByTestId('sinnoh-map')).toBeVisible();
   const metrics = await page.evaluate(() => {
@@ -209,6 +213,7 @@ test('renders dark mode cleanly on mobile with readable map contrast', async ({ 
     const zoomReadout = document.querySelector<HTMLElement>('.map-zoom-readout')?.textContent?.trim() ?? '';
     return {
       theme: document.documentElement.dataset.theme,
+      legendary: document.documentElement.dataset.legendary,
       horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       frameBgLuma: luma(getComputedStyle(frame).backgroundColor),
       labelFillLuma: luma(getComputedStyle(nodeLabel).fill),
@@ -221,6 +226,7 @@ test('renders dark mode cleanly on mobile with readable map contrast', async ({ 
   await page.screenshot({ path: resolve('artifacts/qa/visual/routedex-mobile-dark.png'), fullPage: true });
 
   expect(metrics.theme).toBe('dark');
+  expect(metrics.legendary).toBe('dialga');
   expect(metrics.horizontalOverflow).toBe(false);
   expect(metrics.frameBgLuma).toBeLessThan(80);
   expect(metrics.labelFillLuma).toBeGreaterThan(180);
@@ -231,12 +237,16 @@ test('renders dark mode cleanly on mobile with readable map contrast', async ({ 
   await page.getByTestId('map-region-all').click();
   await expect(page.locator('.map-zoom-readout')).toHaveText('100%');
   await page.screenshot({ path: resolve('artifacts/qa/visual/routedex-mobile-dark-overview.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByTestId('sinnoh-map')).toBeVisible();
+  await page.screenshot({ path: resolve('artifacts/qa/visual/routedex-desktop-dark.png'), fullPage: true });
 });
 
 test('keeps all mobile tabs free of horizontal overflow, auto-collapses menu, and orders encounters directly below map', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await openApp(page);
 
   const mapMetrics = await page.evaluate(() => {
     const detailTop = document.querySelector('[data-testid="map-detail-panel"]')?.getBoundingClientRect().top ?? 0;

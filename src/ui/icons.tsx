@@ -6,6 +6,10 @@ function Icon({ size = 18, className, children }: IconProps & { children: React.
 
 export function JournalIcon(props: IconProps) { return <Icon {...props}><path d="M5 4.5h11.5A2.5 2.5 0 0 1 19 7v12.5H7.5A2.5 2.5 0 0 1 5 17V4.5Z" /><path d="M5 7.5h2.5A1.5 1.5 0 0 1 9 9v10.5M9 6h6M12 9h4M12 12h4" /><path d="M19 10.5h-2" /></Icon>; }
 
+export function DialgaCrestIcon(props: IconProps) { return <Icon {...props}><path d="M12 2.5 19.5 12 12 21.5 4.5 12 12 2.5Z" /><path d="M12 7 15.8 12 12 17 8.2 12 12 7Z" /><path d="M12 2.5V7M12 17v4.5M4.5 12h3.7M15.8 12h3.7" /></Icon>; }
+
+export function PalkiaCrestIcon(props: IconProps) { return <Icon {...props}><circle cx="12" cy="12" r="4.6" /><circle cx="10.4" cy="10.3" r="1" fill="currentColor" stroke="none" /><path d="M4.2 9.2A8.8 8.8 0 0 1 14.8 3.6M19.8 14.8A8.8 8.8 0 0 1 9.2 20.4M4.5 15.5c2.2 2.2 5.2 3.3 8.2 3M19.5 8.5c-2.2-2.2-5.2-3.3-8.2-3" /></Icon>; }
+
 export function RoutePathIcon(props: IconProps) { return <Icon {...props}><path d="M4.5 5.5h4.2a2.3 2.3 0 0 1 2.3 2.3v1.4a2.3 2.3 0 0 0 2.3 2.3h2a2.3 2.3 0 0 1 2.3 2.3v.4a2.3 2.3 0 0 0 2.3 2.3h.8" /><circle cx="4.5" cy="5.5" r="1.8" /><circle cx="19.5" cy="16.5" r="1.8" /><path d="M11 9.2 9.2 11 11 12.8" /></Icon>; }
 
 export function MapAtlasIcon(props: IconProps) { return <Icon {...props}><path d="m4 5 5-2 6 2 5-2v16l-5 2-6-2-5 2V5Z" /><path d="M9 3v16M15 5v16" /></Icon>; }
