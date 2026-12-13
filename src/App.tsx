@@ -4,8 +4,8 @@ import {
   ArchiveRestore, Check, ChevronDown, ChevronRight, CircleHelp, Download, Filter, LayoutList, Map as MapIcon,
   Medal, Moon, PackageCheck, PanelLeftClose, PanelLeftOpen, Route, Search, Settings2, ShieldCheck, Sparkles, Sun, Sunrise, Trophy, Upload, X,
 } from 'lucide-react';
-import { acquisitions, eliteFour, gymLeaders, locations, pokemon, pokemonById, postgame, sinnohPokemon, spriteUrl, tms } from './data';
-import { createProgress, filterEncounters, getLocationProgress, parseProgress, serializeProgress, toggleCaptured, toggleChecklist, toggleLeagueChecklist } from './domain/progress';
+import { acquisitions, eliteFour, gymLeaders, locations, pokemon, pokemonById, postgame, spriteUrl, tms } from './data';
+import { createProgress, filterEncounters, getLocationProgress, toggleCaptured, toggleChecklist, toggleLeagueChecklist } from './domain/progress';
 import { getEncounterChanceLabels, getEncounterLevelLabels, groupEncountersByMethod } from './domain/encounters';
 import { expandedRouteLayout, getBalancedRowSizes, getLocationGridColumns } from './domain/layout';
 import { getDexToggleEncounter } from './domain/dex';
@@ -16,6 +16,7 @@ import { getPokemonTypeTone } from './domain/typeVisuals';
 import { loadStoredProgress, requestPersistentBrowserStorage, saveStoredProgress } from './domain/storage';
 import { cycleThemePreference, getLegendaryTheme, loadThemePreference, resolveTheme, saveThemePreference, type ThemeMode, type ThemePreference } from './domain/theme';
 import { CaveIcon, CityIcon, ChecklistIcon, CompassIcon, DialgaCrestIcon, DungeonIcon, FishingEncounterIcon, ForestIcon, GrassEncounterIcon, IslandIcon, LeagueBadgeIcon, MapAtlasIcon, PalkiaCrestIcon, ParkIcon, PokedexIcon, RadarEncounterIcon, RoutePathIcon, SurfEncounterIcon, SwarmEncounterIcon, TmScrollIcon, WaterIcon } from './ui/icons';
+import { defaultRegion as region } from './data/regions';
 import { SinnohMap, SinnohMapDock } from './ui/SinnohMap';
 
 type Tab = 'locations' | 'sinnoh' | 'national' | 'league' | 'postgame' | 'tms';
@@ -57,7 +58,6 @@ function App() {
   const [status, setStatus] = useState<'all' | 'open' | 'complete'>('all');
   const [expanded, setExpanded] = useState<string | null>(locations.find((item) => item.category === 'route')?.id ?? null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try { saveStoredProgress(window.localStorage, progress); } catch { /* Exportar continua disponível se o navegador bloquear storage. */ }
@@ -105,7 +105,7 @@ function App() {
   };
 
   const capturedCount = Object.values(progress.capturedPokemon).filter(Boolean).length;
-  const sinnohCaught = sinnohPokemon.filter((item) => progress.capturedPokemon[item.id]).length;
+  const sinnohCaught = region.regionalPokemon.filter((item) => progress.capturedPokemon[item.id]).length;
   const postgameDone = Object.values(progress.postgameCompleted).filter(Boolean).length;
   const tmDone = Object.values(progress.collectedTMs).filter(Boolean).length;
   const gymDone = Object.values(progress.gymLeadersCompleted).filter(Boolean).length;
@@ -114,27 +114,6 @@ function App() {
   const toggleEncounter = (encounter: Encounter) => setProgress((current) => toggleCaptured(current, encounter));
   const toggleTask = (key: 'postgameCompleted' | 'collectedTMs', id: number) => setProgress((current) => toggleChecklist(current, key, id));
   const toggleLeagueTask = (member: LeagueMember) => setProgress((current) => toggleLeagueChecklist(current, member.kind === 'gym' ? 'gymLeadersCompleted' : 'eliteFourCompleted', member.id));
-
-  const downloadBackup = () => {
-    const blob = new Blob([serializeProgress(progress)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'routedex-backup.json';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const importBackup = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try { setProgress(parseProgress(String(reader.result))); } catch { window.alert('Não foi possível importar este backup.'); }
-      event.target.value = '';
-    };
-    reader.readAsText(file);
-  };
 
   const copySaveCode = async () => {
     const code = await encodeSaveCode(progress);
@@ -165,7 +144,7 @@ function App() {
       <header className="topbar">
         <div className="brand-lockup">
           <div className="brand-mark">{theme === 'dark' ? <DialgaCrestIcon size={22} /> : <PalkiaCrestIcon size={22} />}</div>
-          <div><div className="brand-name">RouteDex</div><div className="brand-subtitle">{theme === 'dark' ? 'Sinnoh · Edição Dialga' : 'Sinnoh · Edição Palkia'}</div></div>
+          <div><div className="brand-name">RouteDex</div><div className="brand-subtitle">{region.themeSubtitle[theme]}</div></div>
         </div>
         <div className="topbar-actions">
           <button
@@ -180,11 +159,8 @@ function App() {
             <span>{themePreference === 'system' ? `Auto · ${theme === 'dark' ? 'Dialga' : 'Palkia'}` : theme === 'dark' ? 'Dialga' : 'Palkia'}</span>
             {themePreference === 'system' && <i className="theme-auto-dot" aria-hidden="true" />}
           </button>
-          <button type="button" className="ghost-button" aria-label="Exportar backup" title="Exportar backup" onClick={downloadBackup}><Download size={16} /><span>Exportar</span></button>
-          <button type="button" className="ghost-button" aria-label="Importar backup" title="Importar backup" onClick={() => importRef.current?.click()}><Upload size={16} /><span>Importar</span></button>
           <button type="button" className="ghost-button" data-testid="save-code-copy" title="Copiar código de salvamento" onClick={() => void copySaveCode()}><Download size={16} /><span>Gerar código</span></button>
           <button type="button" className="ghost-button" data-testid="save-code-load" title="Carregar código de salvamento" onClick={() => void loadSaveCode()}><Upload size={16} /><span>Carregar código</span></button>
-          <input ref={importRef} type="file" accept="application/json" hidden onChange={importBackup} />
         </div>
       </header>
 
@@ -199,7 +175,7 @@ function App() {
           <div className="progress-hero"><div className="progress-hero-number">{capturedCount}<span>/493</span></div><div className="progress-bar"><span style={{ width: `${Math.round((capturedCount / 493) * 100)}%` }} /></div><div className="progress-hero-caption">Pokémon capturados</div></div>
           <nav className="nav-list" id="primary-navigation" aria-label="Navegação principal">
             <NavButton active={tab === 'locations'} onClick={() => selectTab('locations')} icon={<RoutePathIcon size={17} />} label="Localizações" badge={`${locations.length}`} />
-            <NavButton active={tab === 'sinnoh'} onClick={() => selectTab('sinnoh')} icon={<PokedexIcon size={17} />} label="Sinnoh Dex" badge={`${sinnohCaught}/151`} />
+            <NavButton active={tab === 'sinnoh'} onClick={() => selectTab('sinnoh')} icon={<PokedexIcon size={17} />} label="Sinnoh Dex" badge={`${sinnohCaught}/${region.dexTotal}`} />
             <NavButton active={tab === 'national'} onClick={() => selectTab('national')} icon={<PokedexIcon size={17} />} label="National Dex" badge={`${capturedCount}/493`} />
             <NavButton active={tab === 'league'} onClick={() => selectTab('league')} icon={<LeagueBadgeIcon size={17} />} label="Ginásios" badge={`${gymDone + eliteFourDone}/12`} />
             <NavButton active={tab === 'postgame'} onClick={() => selectTab('postgame')} icon={<ChecklistIcon size={17} />} label="Pós-jogo" badge={`${postgameDone}/${postgame.length}`} />
@@ -212,14 +188,14 @@ function App() {
           <div className="page-intro">
             <div><div className="eyebrow">{tab === 'locations' ? (theme === 'dark' ? 'ATLAS TEMPORAL · DIALGA' : 'ATLAS ESPACIAL · PALKIA') : 'CADERNETA DE PROGRESSO'}</div><h1>{tabTitle(tab)}</h1><p>{tabDescription(tab)}</p></div>
             <div className="summary-pills">
-              <SummaryPill label="Sinnoh" value={`${sinnohCaught}/151`} percent={Math.round((sinnohCaught / 151) * 100)} />
+              <SummaryPill label="Sinnoh" value={`${sinnohCaught}/${region.dexTotal}`} percent={Math.round((sinnohCaught / region.dexTotal) * 100)} />
               <SummaryPill label="Liga" value={`${gymDone + eliteFourDone}/12`} percent={Math.round(((gymDone + eliteFourDone) / 12) * 100)} />
               <SummaryPill label="Pós-jogo" value={`${postgameDone}/${postgame.length}`} percent={Math.round((postgameDone / postgame.length) * 100)} />
               <SummaryPill label="TMs" value={`${tmDone}/${tms.length}`} percent={Math.round((tmDone / tms.length) * 100)} />
             </div>
           </div>
           {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter }} />}
-          {tab === 'sinnoh' && <DexView items={sinnohPokemon} progress={progress} onToggle={toggleEncounter} title="Sinnoh" />}
+          {tab === 'sinnoh' && <DexView items={region.regionalPokemon} progress={progress} onToggle={toggleEncounter} title="Sinnoh" />}
           {tab === 'national' && <DexView items={pokemon} progress={progress} onToggle={toggleEncounter} title="National" />}
           {tab === 'league' && <LeagueView progress={progress} onToggle={toggleLeagueTask} />}
           {tab === 'postgame' && <ChecklistView items={postgame} state={progress.postgameCompleted} onToggle={(id) => toggleTask('postgameCompleted', id)} />}
@@ -227,6 +203,19 @@ function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+/** Imagem externa com placeholder (letra) sempre visível; a imagem só aparece depois de carregar com sucesso. */
+function SafeImage({ src, alt, fallback, className }: { src?: string; alt: string; fallback: string; className?: string }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setLoaded(false); setFailed(false); }, [src]);
+  return (
+    <span className={`safe-image ${className ?? ''}`}>
+      {!loaded && <span className="safe-image-fallback" aria-hidden="true">{fallback}</span>}
+      {src && !failed && <img src={src} alt={loaded ? alt : ''} referrerPolicy="no-referrer" style={{ opacity: loaded ? 1 : 0 }} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
+    </span>
   );
 }
 
@@ -416,7 +405,7 @@ function EncounterRow({ encounter, progress, time, onToggle, groupLabel }: { enc
   const captured = Boolean(progress.capturedPokemon[item.id]);
   const chanceLabels = time !== 'all' ? getEncounterChanceLabels(encounter, time) : [];
   const levelLabels = getEncounterLevelLabels(encounter);
-  return <div className={`encounter-row ${captured ? 'captured' : ''} ${groupLabel ? 'group-start' : ''}`} role="button" tabIndex={0} aria-pressed={captured} aria-label={`${captured ? 'Desmarcar' : 'Marcar'} ${item.name} como capturado`} onClick={() => onToggle(encounter)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onToggle(encounter); } }}><div className="encounter-group-marker">{groupLabel}</div><img src={spriteUrl(item.id)} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} /><div className="encounter-main"><div className="encounter-name"><span className="dex-number">#{String(item.id).padStart(3, '0')}</span><strong>{item.name}</strong>{item.types.map((type) => <span className={`type-chip type-${getPokemonTypeTone(type)}`} key={type}>{type}</span>)}</div><div className="encounter-meta"><div className="meta-primary">{encounter.versions.map((value) => <span className="version-chip" key={value}>{value}</span>)}<TimeIcons times={encounter.times} selected={time} />{chanceLabels.map((label) => <span className="chance-chip" key={label}>{label}</span>)}{levelLabels.map((label) => <span key={label}>{label}</span>)}</div></div></div><label className="capture-check" onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={captured} onChange={() => onToggle(encounter)} /><span>{captured ? <PokeballIcon /> : <Check size={15} />}</span><em>{captured ? 'Capturado' : 'Capturar'}</em></label></div>;
+  return <div className={`encounter-row ${captured ? 'captured' : ''} ${groupLabel ? 'group-start' : ''}`} role="button" tabIndex={0} aria-pressed={captured} aria-label={`${captured ? 'Desmarcar' : 'Marcar'} ${item.name} como capturado`} onClick={() => onToggle(encounter)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onToggle(encounter); } }}><div className="encounter-group-marker">{groupLabel}</div><SafeImage className="sprite-safe" src={spriteUrl(item.id)} alt="" fallback={item.name.charAt(0)} /><div className="encounter-main"><div className="encounter-name"><span className="dex-number">#{String(item.id).padStart(3, '0')}</span><strong>{item.name}</strong>{item.types.map((type) => <span className={`type-chip type-${getPokemonTypeTone(type)}`} key={type}>{type}</span>)}</div><div className="encounter-meta"><div className="meta-primary">{encounter.versions.map((value) => <span className="version-chip" key={value}>{value}</span>)}<TimeIcons times={encounter.times} selected={time} />{chanceLabels.map((label) => <span className="chance-chip" key={label}>{label}</span>)}{levelLabels.map((label) => <span key={label}>{label}</span>)}</div></div></div><label className="capture-check" onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={captured} onChange={() => onToggle(encounter)} /><span>{captured ? <PokeballIcon /> : <Check size={15} />}</span><em>{captured ? 'Capturado' : 'Capturar'}</em></label></div>;
 }
 
 function PokeballIcon() { return <svg className="pokeball-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M3.5 12h6M14.5 12h6" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>; }
@@ -457,7 +446,7 @@ function DexView({ items, progress, onToggle, title }: { items: typeof pokemon; 
             const captured = Boolean(progress.capturedPokemon[item.id]);
             const itemAcquisitions = acquisitions.filter((acquisition) => acquisition.pokemonId === item.id);
             const toggle = () => onToggle(encounter);
-            return <div className={`dex-card ${captured ? 'captured' : ''}`} key={item.id} role="button" tabIndex={0} aria-pressed={captured} aria-label={`${captured ? 'Desmarcar' : 'Marcar'} ${item.name} como capturado`} onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}><img src={spriteUrl(item.id)} alt="" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }} /><div className="dex-main"><div className="dex-name"><span className="dex-number">#{String(item.sinnohNumber ?? item.id).padStart(3, '0')}</span><strong>{item.name}</strong>{item.types.map((type) => <span className={`type-chip type-${getPokemonTypeTone(type)}`} key={type}>{type}</span>)}</div>{itemAcquisitions.length > 0 && <div className="dex-acquisitions">{itemAcquisitions.map((acquisition) => <span key={acquisition.id}>{getAcquisitionGroupLabel(acquisition.group)}: {acquisition.label}</span>)}</div>}</div><label className="dex-capture-check" onClick={(event) => event.stopPropagation()}><input aria-label={`Marcar ${item.name} como capturado`} type="checkbox" checked={captured} onChange={toggle} /><span>{captured ? <PokeballIcon /> : <Check size={15} />}</span><em>{captured ? 'Capturado' : 'Capturar'}</em></label></div>;
+            return <div className={`dex-card ${captured ? 'captured' : ''}`} key={item.id} role="button" tabIndex={0} aria-pressed={captured} aria-label={`${captured ? 'Desmarcar' : 'Marcar'} ${item.name} como capturado`} onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}><SafeImage className="sprite-safe" src={spriteUrl(item.id)} alt="" fallback={item.name.charAt(0)} /><div className="dex-main"><div className="dex-name"><span className="dex-number">#{String(item.sinnohNumber ?? item.id).padStart(3, '0')}</span><strong>{item.name}</strong>{item.types.map((type) => <span className={`type-chip type-${getPokemonTypeTone(type)}`} key={type}>{type}</span>)}</div>{itemAcquisitions.length > 0 && <div className="dex-acquisitions">{itemAcquisitions.map((acquisition) => <span key={acquisition.id}>{getAcquisitionGroupLabel(acquisition.group)}: {acquisition.label}</span>)}</div>}</div><label className="dex-capture-check" onClick={(event) => event.stopPropagation()}><input aria-label={`Marcar ${item.name} como capturado`} type="checkbox" checked={captured} onChange={toggle} /><span>{captured ? <PokeballIcon /> : <Check size={15} />}</span><em>{captured ? 'Capturado' : 'Capturar'}</em></label></div>;
           })}
         </div>
       ) : (
@@ -554,7 +543,7 @@ function LeagueView({ progress, onToggle }: { progress: ProgressState; onToggle:
 }
 
 function BadgeShelf({ state }: { state: Record<string, boolean> }) {
-  return <div className="badge-shelf" aria-label="Coleção de insígnias de Sinnoh">{gymLeaders.map((member) => <div className={`badge-slot ${state[member.id] ? 'earned' : ''}`} key={member.id} title={`${member.badgeName}${state[member.id] ? ' · conquistada' : ''}`}><div className="badge-slot-art"><img src={member.badgeImage} alt="" onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div><span>{member.order}</span></div>)}</div>;
+  return <div className="badge-shelf" aria-label={`Coleção de insígnias de ${region.name}`}>{gymLeaders.map((member) => <div className={`badge-slot ${state[member.id] ? 'earned' : ''}`} key={member.id} title={`${member.badgeName}${state[member.id] ? ' · conquistada' : ''}`}><div className="badge-slot-art"><SafeImage src={member.badgeImage} alt="" fallback={String(member.order)} /></div><span>{member.order}</span></div>)}</div>;
 }
 
 function methodIconForLabel(label: string) {
@@ -585,7 +574,7 @@ function LeagueSection({ title, icon, count, items, state, onToggle }: { title: 
 function LeagueCard({ member, checked, onToggle }: { member: LeagueMember; checked: boolean; onToggle: () => void }) {
   const initials = member.name.split(' ').map((part) => part[0]).join('').slice(0, 2);
   const toggle = () => onToggle();
-  return <article className={`league-card ${checked ? 'done' : ''}`} role="button" tabIndex={0} aria-pressed={checked} aria-label={`${checked ? 'Desmarcar' : 'Marcar'} batalha contra ${member.name}`} onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}><div className="league-card-heading"><span>{member.kind === 'gym' ? `Ginásio ${member.order}` : `Elite ${member.order}`}</span><span className={`league-specialty type-chip type-${getPokemonTypeTone(member.specialty)}`}>{member.specialty}</span></div><div className="league-card-body"><div className="league-portrait"><span>{initials}</span><img src={member.leaderImage} alt={`Arte de ${member.name}`} onError={(event) => { event.currentTarget.style.display = 'none'; }} /></div><div className="league-copy"><strong>{member.name}</strong>{member.city && <span>{member.city}</span>}{member.badgeName && <small>{member.badgeName}</small>}</div>{member.badgeImage && <div className="league-badge"><img src={member.badgeImage} alt={member.badgeName ?? 'Insígnia'} onError={(event) => { event.currentTarget.style.display = 'none'; }} /><span>Insígnia</span></div>}<label className="league-check" onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={checked} onChange={toggle} /><span>{checked ? <PokeballIcon /> : <Check size={15} />}</span><em>{checked ? 'Batalhado' : 'Marcar'}</em></label></div></article>;
+  return <article className={`league-card ${checked ? 'done' : ''}`} role="button" tabIndex={0} aria-pressed={checked} aria-label={`${checked ? 'Desmarcar' : 'Marcar'} batalha contra ${member.name}`} onClick={toggle} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}><div className="league-card-heading"><span>{member.kind === 'gym' ? `Ginásio ${member.order}` : `Elite ${member.order}`}</span><span className={`league-specialty type-chip type-${getPokemonTypeTone(member.specialty)}`}>{member.specialty}</span></div><div className="league-card-body"><div className="league-portrait"><SafeImage src={member.leaderImage} alt={`Arte de ${member.name}`} fallback={initials} /></div><div className="league-copy"><strong>{member.name}</strong>{member.city && <span>{member.city}</span>}{member.badgeName && <small>{member.badgeName}</small>}</div>{member.badgeImage && <div className="league-badge"><SafeImage src={member.badgeImage} alt={member.badgeName ?? 'Insígnia'} fallback={(member.badgeName ?? 'I').charAt(0)} /></div>}<label className="league-check" onClick={(event) => event.stopPropagation()}><input type="checkbox" checked={checked} onChange={toggle} /><span>{checked ? <PokeballIcon /> : <Check size={15} />}</span><em>{checked ? 'Batalhado' : 'Marcar'}</em></label></div></article>;
 }
 
 function tabTitle(tab: Tab) { return ({ locations: 'Localizações', sinnoh: 'Sinnoh Dex', national: 'National Dex', league: 'Ginásios e Elite Four', postgame: 'Checklist pós-jogo', tms: 'Localizações de TMs' })[tab]; }
