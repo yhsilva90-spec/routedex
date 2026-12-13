@@ -205,12 +205,16 @@ test('renders dark mode cleanly on mobile with readable map contrast', async ({ 
     };
     const frame = document.querySelector<HTMLElement>('.sinnoh-map-frame')!;
     const nodeLabel = document.querySelector<SVGTextElement>('.map-node-label')!;
+    const routePill = document.querySelector<SVGGElement>('[data-testid="map-route-route-201"] rect')!;
+    const zoomReadout = document.querySelector<HTMLElement>('.map-zoom-readout')?.textContent?.trim() ?? '';
     return {
       theme: document.documentElement.dataset.theme,
       horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
       frameBgLuma: luma(getComputedStyle(frame).backgroundColor),
       labelFillLuma: luma(getComputedStyle(nodeLabel).fill),
-      labelStrokeLuma: luma(getComputedStyle(nodeLabel).stroke),
+      labelStroke: getComputedStyle(nodeLabel).stroke,
+      zoomReadout,
+      route201Width: routePill.getBoundingClientRect().width,
     };
   });
 
@@ -220,7 +224,13 @@ test('renders dark mode cleanly on mobile with readable map contrast', async ({ 
   expect(metrics.horizontalOverflow).toBe(false);
   expect(metrics.frameBgLuma).toBeLessThan(80);
   expect(metrics.labelFillLuma).toBeGreaterThan(180);
-  expect(metrics.labelStrokeLuma).toBeLessThan(80);
+  expect(metrics.labelStroke).toBe('none');
+  expect(metrics.zoomReadout).not.toBe('100%');
+  expect(metrics.route201Width).toBeGreaterThanOrEqual(22);
+
+  await page.getByTestId('map-region-all').click();
+  await expect(page.locator('.map-zoom-readout')).toHaveText('100%');
+  await page.screenshot({ path: resolve('artifacts/qa/visual/routedex-mobile-dark-overview.png'), fullPage: true });
 });
 
 test('keeps all mobile tabs free of horizontal overflow, auto-collapses menu, and orders encounters directly below map', async ({ page }) => {

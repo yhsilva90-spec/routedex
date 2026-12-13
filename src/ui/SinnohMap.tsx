@@ -1,9 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
-import { Compass, LocateFixed, Minus, Plus, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Compass, LocateFixed, MapPin, Minus, Plus, Sparkles } from 'lucide-react';
 import type { Location, ProgressState } from '../domain/types';
+import type { ThemeMode } from '../domain/theme';
 import { getLocationProgress } from '../domain/progress';
 import { getCompactLocationName, getLocationVisual } from '../domain/locationVisuals';
 import {
+  getMapLocationPoint,
   pointsToSvgPath,
   SINNOH_MAP_DOCK,
   SINNOH_MAP_NODES,
@@ -20,28 +22,75 @@ export interface SinnohMapProps {
   selectedId: string | null;
   progress: ProgressState;
   hasActiveFilter: boolean;
+  theme: ThemeMode;
   onSelect: (locationId: string) => void;
 }
 
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 2.6;
+export type SinnohMapDockProps = Omit<SinnohMapProps, 'theme'>;
 
-interface RegionPreset {
-  id: string;
-  label: string;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3.2;
+
+interface ViewportTransform {
   zoom: number;
   panX: number;
   panY: number;
 }
 
+interface RegionPreset {
+  id: string;
+  label: string;
+  desktop: ViewportTransform;
+  mobile: ViewportTransform;
+}
+
 const REGION_PRESETS: readonly RegionPreset[] = [
-  { id: 'all', label: 'Sinnoh', zoom: 1, panX: 0, panY: 0 },
-  { id: 'west', label: 'Oeste', zoom: 1.85, panX: 230, panY: -120 },
-  { id: 'center', label: 'Centro', zoom: 1.85, panX: 10, panY: -105 },
-  { id: 'east', label: 'Leste', zoom: 1.85, panX: -235, panY: -115 },
-  { id: 'north', label: 'Norte', zoom: 1.95, panX: 110, panY: 185 },
-  { id: 'battle', label: 'Batalha', zoom: 2.0, panX: -245, panY: 175 },
+  { id: 'all', label: 'Sinnoh', desktop: { zoom: 1, panX: 0, panY: 0 }, mobile: { zoom: 1, panX: 0, panY: 0 } },
+  { id: 'west', label: 'Oeste', desktop: { zoom: 1.85, panX: 230, panY: -120 }, mobile: { zoom: 2.35, panX: 230, panY: -135 } },
+  { id: 'center', label: 'Centro', desktop: { zoom: 1.85, panX: 10, panY: -105 }, mobile: { zoom: 2.25, panX: -10, panY: -105 } },
+  { id: 'east', label: 'Leste', desktop: { zoom: 1.85, panX: -235, panY: -115 }, mobile: { zoom: 2.35, panX: -275, panY: -115 } },
+  { id: 'north', label: 'Norte', desktop: { zoom: 1.95, panX: 110, panY: 185 }, mobile: { zoom: 2.25, panX: 170, panY: 165 } },
+  { id: 'battle', label: 'Batalha', desktop: { zoom: 2.0, panX: -245, panY: 175 }, mobile: { zoom: 2.5, panX: -260, panY: 185 } },
 ];
+
+const MAP_PALETTE: Record<ThemeMode, {
+  sea: [string, string, string];
+  land: [string, string, string];
+  snow: string;
+  grid: string;
+  coastHalo: string;
+  landStroke: string;
+}> = {
+  light: {
+    sea: ['#d3e3e8', '#c5d9e0', '#b8ced7'],
+    land: ['#f6f0e1', '#efe4cc', '#e7d9bc'],
+    snow: '#f7fafc',
+    grid: 'rgba(36, 54, 74, 0.08)',
+    coastHalo: 'rgba(255, 255, 255, 0.45)',
+    landStroke: '#2a4158',
+  },
+  dark: {
+    sea: ['#0b1826', '#0f2133', '#13283d'],
+    land: ['#1a2c3f', '#162637', '#122030'],
+    snow: '#385069',
+    grid: 'rgba(140, 182, 218, 0.08)',
+    coastHalo: 'rgba(118, 182, 232, 0.14)',
+    landStroke: '#4c6c8c',
+  },
+};
+
+function isMobileViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth <= 600;
+}
+
+function clampPan(nextX: number, nextY: number, targetZoom: number) {
+  const maxOffsetX = ((targetZoom - 1) * SINNOH_VIEWBOX.width) / (2 * targetZoom);
+  const maxOffsetY = ((targetZoom - 1) * SINNOH_VIEWBOX.height) / (2 * targetZoom);
+  return {
+    x: Math.max(-maxOffsetX, Math.min(maxOffsetX, nextX)),
+    y: Math.max(-maxOffsetY, Math.min(maxOffsetY, nextY)),
+  };
+}
 
 function getCompletionStatus(captured: number, total: number): CompletionStatus {
   if (total > 0 && captured >= total) return 'complete';
@@ -63,22 +112,36 @@ export function SinnohMap({
   selectedId,
   progress,
   hasActiveFilter,
+  theme,
   onSelect,
 }: SinnohMapProps) {
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [activeRegion, setActiveRegion] = useState<string>('all');
+  const [zoom, setZoom] = useState<number>(() => (isMobileViewport() ? 2.35 : 1));
+  const [pan, setPan] = useState<{ x: number; y: number }>(() => (
+    isMobileViewport() ? clampPan(230, -135, 2.35) : { x: 0, y: 0 }
+  ));
+  const [activeRegion, setActiveRegion] = useState<string>(() => (isMobileViewport() ? 'west' : 'all'));
   const [dragging, setDragging] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const prevSelectedRef = useRef(selectedId);
+
+  const palette = MAP_PALETTE[theme];
 
   const locationById = useMemo(
     () => new Map(allLocations.map((item) => [item.id, item])),
     [allLocations],
   );
+
+  const groupedLocations = useMemo(() => ([
+    { label: 'Rotas', items: allLocations.filter((loc) => loc.category === 'route') },
+    { label: 'Áreas', items: allLocations.filter((loc) => loc.category === 'area') },
+    { label: 'Especiais', items: allLocations.filter((loc) => loc.category === 'special') },
+  ]), [allLocations]);
 
   const progressById = useMemo(() => {
     const map = new Map<string, { captured: number; total: number; percent: number; status: CompletionStatus }>();
@@ -89,14 +152,16 @@ export function SinnohMap({
     return map;
   }, [allLocations, progress]);
 
-  const clampPan = (nextX: number, nextY: number, targetZoom: number) => {
-    const maxOffsetX = ((targetZoom - 1) * SINNOH_VIEWBOX.width) / (2 * targetZoom);
-    const maxOffsetY = ((targetZoom - 1) * SINNOH_VIEWBOX.height) / (2 * targetZoom);
-    return {
-      x: Math.max(-maxOffsetX, Math.min(maxOffsetX, nextX)),
-      y: Math.max(-maxOffsetY, Math.min(maxOffsetY, nextY)),
-    };
-  };
+  useEffect(() => {
+    if (prevSelectedRef.current === selectedId) return;
+    prevSelectedRef.current = selectedId;
+    if (!selectedId) return;
+    const point = getMapLocationPoint(selectedId);
+    const currentZoom = zoomRef.current;
+    if (point && currentZoom > 1) {
+      setPan(clampPan(SINNOH_VIEWBOX.width / 2 - point[0], SINNOH_VIEWBOX.height / 2 - point[1], currentZoom));
+    }
+  }, [selectedId]);
 
   const applyZoom = (nextZoom: number) => {
     const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nextZoom.toFixed(2))));
@@ -106,15 +171,29 @@ export function SinnohMap({
   };
 
   const focusRegion = (preset: RegionPreset) => {
-    setZoom(preset.zoom);
+    const target = isMobileViewport() ? preset.mobile : preset.desktop;
+    setZoom(target.zoom);
     setActiveRegion(preset.id);
-    setPan(preset.zoom === 1 ? { x: 0, y: 0 } : clampPan(preset.panX, preset.panY, preset.zoom));
+    setPan(target.zoom === 1 ? { x: 0, y: 0 } : clampPan(target.panX, target.panY, target.zoom));
   };
 
   const resetView = () => {
     setZoom(1);
     setActiveRegion('all');
     setPan({ x: 0, y: 0 });
+  };
+
+  const handleQuickSelect = (locationId: string) => {
+    if (!locationId) return;
+    const point = getMapLocationPoint(locationId);
+    if (point && isMobileViewport() && zoomRef.current === 1) {
+      const targetZoom = 2.35;
+      zoomRef.current = targetZoom;
+      setZoom(targetZoom);
+      setActiveRegion('custom');
+      setPan(clampPan(SINNOH_VIEWBOX.width / 2 - point[0], SINNOH_VIEWBOX.height / 2 - point[1], targetZoom));
+    }
+    onSelect(locationId);
   };
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -256,9 +335,36 @@ export function SinnohMap({
         ))}
       </div>
 
+      <div className="sinnoh-map-jump">
+        <label htmlFor="sinnoh-map-quick-select">
+          <MapPin size={14} />
+          <span>Ir para local</span>
+        </label>
+        <select
+          id="sinnoh-map-quick-select"
+          data-testid="map-quick-select"
+          aria-label="Ir direto para uma localização"
+          value={selectedId ?? ''}
+          onChange={(event) => handleQuickSelect(event.target.value)}
+        >
+          {groupedLocations.map((group) => (
+            <optgroup label={group.label} key={group.label}>
+              {group.items.map((loc) => {
+                const info = progressById.get(loc.id);
+                return (
+                  <option value={loc.id} key={loc.id}>
+                    {getCompactLocationName(loc.name)} ({info?.captured ?? 0}/{info?.total ?? 0})
+                  </option>
+                );
+              })}
+            </optgroup>
+          ))}
+        </select>
+      </div>
+
       <svg
         ref={svgRef}
-        className={`sinnoh-map-svg ${zoom > 1 ? 'pannable' : ''} ${dragging ? 'dragging' : ''}`}
+        className={`sinnoh-map-svg ${zoom > 1 ? 'pannable' : ''} ${dragging ? 'dragging' : ''} ${zoom < 1.45 ? 'is-overview' : ''}`}
         viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
         role="img"
         aria-label="Mapa interativo da região de Sinnoh"
@@ -273,21 +379,21 @@ export function SinnohMap({
       >
         <defs>
           <pattern id="sinnoh-grid" width="80" height="80" patternUnits="userSpaceOnUse">
-            <path d="M 80 0 L 0 0 0 80" fill="none" style={{ stroke: 'var(--map-grid)' }} strokeWidth="1" />
+            <path d="M 80 0 L 0 0 0 80" fill="none" stroke={palette.grid} strokeWidth="1" />
           </pattern>
           <linearGradient id="sinnoh-sea" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" style={{ stopColor: 'var(--map-sea-1)' }} />
-            <stop offset="55%" style={{ stopColor: 'var(--map-sea-2)' }} />
-            <stop offset="100%" style={{ stopColor: 'var(--map-sea-3)' }} />
+            <stop offset="0%" stopColor={palette.sea[0]} />
+            <stop offset="55%" stopColor={palette.sea[1]} />
+            <stop offset="100%" stopColor={palette.sea[2]} />
           </linearGradient>
           <linearGradient id="sinnoh-land" x1="0" y1="0" x2="0.4" y2="1">
-            <stop offset="0%" style={{ stopColor: 'var(--map-land-1)' }} />
-            <stop offset="65%" style={{ stopColor: 'var(--map-land-2)' }} />
-            <stop offset="100%" style={{ stopColor: 'var(--map-land-3)' }} />
+            <stop offset="0%" stopColor={palette.land[0]} />
+            <stop offset="65%" stopColor={palette.land[1]} />
+            <stop offset="100%" stopColor={palette.land[2]} />
           </linearGradient>
           <linearGradient id="sinnoh-snow" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: 'var(--map-snow)', stopOpacity: 0.9 }} />
-            <stop offset="100%" style={{ stopColor: 'var(--map-snow)', stopOpacity: 0 }} />
+            <stop offset="0%" stopColor={palette.snow} stopOpacity={0.9} />
+            <stop offset="100%" stopColor={palette.snow} stopOpacity={0} />
           </linearGradient>
           <filter id="land-shadow" x="-5%" y="-5%" width="110%" height="110%">
             <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#07111c" floodOpacity="0.22" />
@@ -301,7 +407,7 @@ export function SinnohMap({
         </g>
 
         {/* Subtle coastal bathymetry halos */}
-        <g className="sinnoh-coast-halo" pointerEvents="none" fill="none" style={{ stroke: 'var(--map-coast-halo)' }} strokeWidth="14" strokeLinejoin="round">
+        <g className="sinnoh-coast-halo" pointerEvents="none" fill="none" stroke={palette.coastHalo} strokeWidth="14" strokeLinejoin="round">
           <path d="M 118 592 C 118 548, 128 505, 134 472 C 142 440, 178 446, 206 432 C 216 392, 212 344, 240 310 C 264 282, 294 268, 316 246 C 322 192, 320 132, 344 82 C 378 52, 444 54, 474 88 C 488 128, 474 198, 492 252 C 520 278, 578 286, 634 294 C 674 300, 728 320, 782 356 C 810 388, 816 440, 826 490 C 846 510, 886 520, 892 556 C 894 590, 846 594, 796 588 C 752 606, 686 632, 608 632 C 556 632, 514 622, 480 622 C 452 634, 444 674, 398 676 C 350 676, 336 646, 314 624 C 282 612, 252 622, 218 624 C 172 626, 126 620, 118 592 Z" />
           <path d="M 636 258 C 632 196, 646 130, 684 90 C 734 52, 818 54, 858 98 C 884 146, 878 218, 852 268 C 814 296, 738 292, 672 282 C 648 278, 638 270, 636 258 Z" />
           <path d="M 836 452 C 836 408, 848 364, 882 344 C 920 330, 954 352, 952 392 C 946 428, 916 462, 878 470 C 852 474, 838 466, 836 452 Z" />
@@ -314,6 +420,7 @@ export function SinnohMap({
             className="sinnoh-landmass"
             d="M 118 592 C 118 548, 128 505, 134 472 C 142 440, 178 446, 206 432 C 216 392, 212 344, 240 310 C 264 282, 294 268, 316 246 C 322 192, 320 132, 344 82 C 378 52, 444 54, 474 88 C 488 128, 474 198, 492 252 C 520 278, 578 286, 634 294 C 674 300, 728 320, 782 356 C 810 388, 816 440, 826 490 C 846 510, 886 520, 892 556 C 894 590, 846 594, 796 588 C 752 606, 686 632, 608 632 C 556 632, 514 622, 480 622 C 452 634, 444 674, 398 676 C 350 676, 336 646, 314 624 C 282 612, 252 622, 218 624 C 172 626, 126 620, 118 592 Z"
             fill="url(#sinnoh-land)"
+            stroke={palette.landStroke}
             strokeWidth="2.2"
             strokeLinejoin="round"
           />
@@ -327,6 +434,7 @@ export function SinnohMap({
             className="sinnoh-landmass"
             d="M 636 258 C 632 196, 646 130, 684 90 C 734 52, 818 54, 858 98 C 884 146, 878 218, 852 268 C 814 296, 738 292, 672 282 C 648 278, 638 270, 636 258 Z"
             fill="url(#sinnoh-land)"
+            stroke={palette.landStroke}
             strokeWidth="2.2"
             strokeLinejoin="round"
           />
@@ -335,6 +443,7 @@ export function SinnohMap({
             className="sinnoh-landmass"
             d="M 836 452 C 836 408, 848 364, 882 344 C 920 330, 954 352, 952 392 C 946 428, 916 462, 878 470 C 852 474, 838 466, 836 452 Z"
             fill="url(#sinnoh-land)"
+            stroke={palette.landStroke}
             strokeWidth="2.2"
             strokeLinejoin="round"
           />
@@ -343,6 +452,7 @@ export function SinnohMap({
             className="sinnoh-landmass"
             d="M 142 392 C 142 368, 162 356, 182 364 C 202 374, 200 408, 180 420 C 158 428, 142 414, 142 392 Z"
             fill="url(#sinnoh-land)"
+            stroke={palette.landStroke}
             strokeWidth="2"
           />
           {/* Fullmoon Island */}
@@ -350,6 +460,7 @@ export function SinnohMap({
             className="sinnoh-landmass"
             d="M 88 266 C 88 248, 102 238, 118 244 C 132 252, 130 278, 114 286 C 98 292, 88 282, 88 266 Z"
             fill="url(#sinnoh-land)"
+            stroke={palette.landStroke}
             strokeWidth="2"
           />
         </g>
@@ -447,8 +558,8 @@ export function SinnohMap({
                 <path d={pathD} className="map-route-line" fill="none" strokeLinecap="round" strokeLinejoin="round" />
                 {/* Route number badge */}
                 <g data-testid={`map-route-${route.id}`} transform={`translate(${route.labelAt[0]}, ${route.labelAt[1]})`} className="map-route-pill">
-                  <rect x="-13" y="-8" width="26" height="16" rx="4" />
-                  <text x="0" y="3.2" textAnchor="middle">{route.shortLabel}</text>
+                  <rect x="-15.5" y="-9.5" width="31" height="19" rx="4.5" />
+                  <text x="0" y="3.8" textAnchor="middle">{route.shortLabel}</text>
                 </g>
               </g>
             );
@@ -527,6 +638,13 @@ export function SinnohMap({
         </div>
       )}
 
+      {/* Mobile Overview Helper Hint */}
+      {zoom < 1.45 && (
+        <div className="sinnoh-map-overview-hint">
+          Toque em Oeste, Centro, Leste, Norte ou Batalha para ampliar e ler todas as rotas
+        </div>
+      )}
+
       {/* Map Legend */}
       <div className="sinnoh-map-legend">
         <span><i className="legend-dot unstarted" /> Não iniciado</span>
@@ -545,7 +663,7 @@ export function SinnohMapDock({
   progress,
   hasActiveFilter,
   onSelect,
-}: SinnohMapProps) {
+}: SinnohMapDockProps) {
   const locationById = useMemo(
     () => new Map(allLocations.map((item) => [item.id, item])),
     [allLocations],

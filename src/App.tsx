@@ -183,7 +183,7 @@ function App() {
               <SummaryPill label="TMs" value={`${tmDone}/${tms.length}`} percent={Math.round((tmDone / tms.length) * 100)} />
             </div>
           </div>
-          {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, toggleEncounter }} />}
+          {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter }} />}
           {tab === 'sinnoh' && <DexView items={sinnohPokemon} progress={progress} onToggle={toggleEncounter} title="Sinnoh" />}
           {tab === 'national' && <DexView items={pokemon} progress={progress} onToggle={toggleEncounter} title="National" />}
           {tab === 'league' && <LeagueView progress={progress} onToggle={toggleLeagueTask} />}
@@ -203,8 +203,8 @@ function SummaryPill({ label, value, percent = 0 }: { label: string; value: stri
   return <div className="summary-pill"><span>{label}</span><strong>{value}</strong><div className="summary-pill-bar"><i style={{ width: `${percent}%` }} /></div></div>;
 }
 
-function LocationsView(props: { query: string; setQuery: (value: string) => void; version: VersionFilter; setVersion: (value: VersionFilter) => void; time: TimeFilter; setTime: (value: TimeFilter) => void; status: 'all' | 'open' | 'complete'; setStatus: (value: 'all' | 'open' | 'complete') => void; expanded: string | null; setExpanded: (value: string | null) => void; progress: ProgressState; toggleEncounter: (encounter: Encounter) => void }) {
-  const { query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, toggleEncounter } = props;
+function LocationsView(props: { query: string; setQuery: (value: string) => void; version: VersionFilter; setVersion: (value: VersionFilter) => void; time: TimeFilter; setTime: (value: TimeFilter) => void; status: 'all' | 'open' | 'complete'; setStatus: (value: 'all' | 'open' | 'complete') => void; expanded: string | null; setExpanded: (value: string | null) => void; progress: ProgressState; theme: ThemeMode; toggleEncounter: (encounter: Encounter) => void }) {
+  const { query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter } = props;
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
   const [closing, setClosing] = useState<string | null>(null);
   const [locationColumns, setLocationColumns] = useState(() => getLocationGridColumns(window.innerWidth));
@@ -275,6 +275,7 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
           selectedId={activeMapLocation?.id ?? null}
           progress={progress}
           hasActiveFilter={hasActiveFilter}
+          theme={theme}
           onSelect={handleMapSelect}
         />
         {activeMapLocation && (

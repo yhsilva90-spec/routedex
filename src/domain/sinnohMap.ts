@@ -153,3 +153,11 @@ export const ALL_MAPPED_LOCATION_IDS: ReadonlySet<string> = new Set([
 export function pointsToSvgPath(points: readonly MapPoint[]): string {
   return points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ');
 }
+
+export function getMapLocationPoint(id: string): MapPoint | null {
+  const route = SINNOH_MAP_ROUTES.find((item) => item.id === id);
+  if (route) return route.labelAt;
+  const node = SINNOH_MAP_NODES.find((item) => item.id === id);
+  if (node) return [node.x, node.y];
+  return null;
+}

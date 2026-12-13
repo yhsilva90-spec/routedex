@@ -24,6 +24,9 @@ test('selects routes and special zones on the interactive Sinnoh map', async ({ 
   await page.getByTestId('map-dock-grand-underground').click();
   await expect(page.getByTestId('map-detail-panel')).toContainText('Grand Underground');
 
+  await page.getByTestId('map-quick-select').selectOption('stark-mountain');
+  await expect(page.getByTestId('map-detail-panel')).toContainText('Stark Mountain');
+
   await page.getByTestId('view-mode-list').click();
   await expect(page.locator('[data-testid^="location-header-"]').first()).toBeVisible();
 });
