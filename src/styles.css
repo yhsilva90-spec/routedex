@@ -1292,324 +1292,351 @@ h1 { font-size:clamp(34px,4.4vw,52px); letter-spacing:-.075em; }
 :root,
 :root[data-theme="light"] {
   color-scheme: light dark;
-  --surface-page: #ddd4c3;
-  --surface-workspace: #eee6d6;
-  --surface-card: #f7f1e5;
-  --surface-card-alt: #f4edde;
-  --surface-subtle: #e5dbc7;
-  --surface-input: #faf6ed;
-  --surface-hover: #f2e5c7;
-  --surface-selected: #f0e2c3;
-  --surface-done: #e4f0e7;
-  --surface-done-strong: #d7eedc;
-  --surface-method: #faf6ed;
+  --chrome-topbar: #0d2238;
+  --chrome-sidebar: #102840;
+  --chrome-sidebar-hero: #0a1b2d;
+  --chrome-border: #dfa842;
+  --chrome-divider: rgba(158, 200, 232, 0.18);
+  --chrome-hover-bg: rgba(158, 200, 232, 0.14);
+  --chrome-active-bg: #f0c45c;
+  --chrome-active-text: #091524;
+
+  --surface-page: #d7ded0;
+  --surface-workspace: #eff2e6;
+  --surface-card: #fcfbf5;
+  --surface-card-alt: #f5f3e7;
+  --surface-subtle: #e2e6d5;
+  --surface-input: #ffffff;
+  --surface-hover: #f7eccd;
+  --surface-selected: #f9ebc6;
+  --surface-done: #e0f3e8;
+  --surface-done-strong: #cdecd9;
+  --surface-method: #f6f7ee;
   --surface-detail-method: #ffffff;
 
-  --border-card: rgba(43, 64, 85, 0.32);
-  --border-subtle: rgba(43, 64, 85, 0.18);
-  --border-strong: #2b4055;
-  --border-done: #39815f;
-  --border-accent: #a86e1a;
+  --border-card: rgba(15, 37, 58, 0.24);
+  --border-subtle: rgba(15, 37, 58, 0.13);
+  --border-strong: #1d3b58;
+  --border-done: #228859;
+  --border-accent: #c48418;
 
-  --text-primary: #192e43;
-  --text-secondary: #4e6275;
-  --text-muted: #647589;
-  --text-eyebrow: #9a671f;
-  --text-done: #1e6b46;
+  --text-primary: #0f253a;
+  --text-secondary: #3b536b;
+  --text-muted: #586f85;
+  --text-eyebrow: #9e6510;
+  --text-done: #126b42;
 
-  --accent-gold: #b17a26;
-  --accent-soft-bg: #ead7ae;
-  --accent-soft-text: #775118;
+  --accent-gold: #c9861a;
+  --accent-soft-bg: #f6e4b4;
+  --accent-soft-text: #734809;
 
-  --version-bd-bg: #cce3f2;
-  --version-bd-text: #1d5579;
-  --version-bd-border: #7aa9c5;
-  --version-sp-bg: #f1d3df;
-  --version-sp-text: #8b4261;
-  --version-sp-border: #c996aa;
-  --chance-bg: #d9efe3;
-  --chance-text: #1b6543;
-  --chance-border: rgba(47, 150, 103, 0.35);
+  --version-bd-bg: #cce8fa;
+  --version-bd-text: #0f5687;
+  --version-bd-border: #6ab0de;
+  --version-sp-bg: #fad6e4;
+  --version-sp-text: #8f2d56;
+  --version-sp-border: #d889aa;
+  --chance-bg: #d4f3e2;
+  --chance-text: #11663f;
+  --chance-border: rgba(34, 148, 95, 0.42);
 
-  --check-border: #476079;
-  --check-bg: transparent;
-  --check-done-bg: #65c895;
-  --check-done-border: #33865f;
-  --check-done-text: #07130e;
+  --check-border: #3a5673;
+  --check-bg: #ffffff;
+  --check-done-bg: #26a66a;
+  --check-done-border: #19794c;
+  --check-done-text: #ffffff;
 
-  --shadow-card: 0 2px 8px rgba(26, 43, 60, 0.06);
-  --shadow-hover: 0 5px 14px rgba(26, 43, 60, 0.1);
-  --shadow-elevated: 0 8px 24px rgba(19, 40, 61, 0.12);
+  --shadow-card: 0 2px 10px rgba(13, 34, 56, 0.07);
+  --shadow-hover: 0 6px 16px rgba(13, 34, 56, 0.12);
+  --shadow-elevated: 0 10px 26px rgba(13, 34, 56, 0.15);
 
-  /* Map Tokens (Light Editorial Atlas) */
-  --map-frame-bg: #c8dbe1;
-  --map-hud-bg: #f4ecdb;
-  --map-legend-bg: rgba(247, 241, 229, 0.94);
-  --map-tooltip-bg: rgba(250, 246, 237, 0.96);
-  --map-sea-1: #d3e3e8;
-  --map-sea-2: #c5d9e0;
-  --map-sea-3: #b8ced7;
-  --map-grid: rgba(36, 54, 74, 0.08);
-  --map-coast-halo: rgba(255, 255, 255, 0.45);
-  --map-land-1: #f6f0e1;
-  --map-land-2: #efe4cc;
-  --map-land-3: #e7d9bc;
-  --map-land-stroke: #2a4158;
-  --map-snow: #f7fafc;
-  --map-relief: rgba(42, 65, 88, 0.24);
-  --map-lake-fill: #9bc2cf;
-  --map-lake-stroke: #3a6a80;
-  --map-region-text: rgba(36, 54, 74, 0.34);
-  --map-compass-ring: rgba(247, 241, 229, 0.65);
-  --map-compass-stroke: #2a4158;
-  --map-compass-south: #9c7a3c;
-  --map-route-casing: rgba(247, 241, 229, 0.9);
-  --map-route-line: #6a7d8f;
-  --map-route-water: #497e9a;
-  --map-route-partial: #c78b24;
-  --map-route-complete: #2f9667;
-  --map-route-selected: #a86e1a;
-  --map-route-selected-casing: #f6df9e;
-  --map-pill-bg: #faf6ed;
-  --map-pill-stroke: #3c546c;
-  --map-pill-text: #14283c;
-  --map-pill-partial-bg: #f4dfab;
-  --map-pill-partial-stroke: #a86e1a;
-  --map-pill-partial-text: #6e460d;
-  --map-pill-complete-bg: #2f9667;
-  --map-pill-complete-stroke: #1b6543;
+  /* Map Tokens (Light Vivid Sinnoh Atlas) */
+  --map-frame-bg: #8fc1d9;
+  --map-hud-bg: #f6f4e8;
+  --map-legend-bg: rgba(252, 251, 245, 0.95);
+  --map-tooltip-bg: rgba(255, 254, 249, 0.97);
+  --map-sea-1: #a5d2e4;
+  --map-sea-2: #8cc1d9;
+  --map-sea-3: #75aecb;
+  --map-grid: rgba(15, 58, 92, 0.09);
+  --map-coast-halo: rgba(255, 255, 255, 0.58);
+  --map-land-1: #eff1dc;
+  --map-land-2: #e5e7ca;
+  --map-land-3: #d9ddba;
+  --map-land-stroke: #1d3d56;
+  --map-snow: #f2f9fd;
+  --map-relief: rgba(29, 61, 86, 0.24);
+  --map-lake-fill: #6db4d4;
+  --map-lake-stroke: #1f5f80;
+  --map-region-text: rgba(15, 42, 68, 0.36);
+  --map-compass-ring: rgba(252, 251, 245, 0.78);
+  --map-compass-stroke: #1d3d56;
+  --map-compass-south: #b87b16;
+  --map-route-casing: rgba(252, 251, 245, 0.94);
+  --map-route-line: #546e87;
+  --map-route-water: #297da8;
+  --map-route-partial: #d48c19;
+  --map-route-complete: #22945f;
+  --map-route-selected: #b8730f;
+  --map-route-selected-casing: #f8df94;
+  --map-pill-bg: #fcfbf5;
+  --map-pill-stroke: #284b6b;
+  --map-pill-text: #0d2238;
+  --map-pill-partial-bg: #fce7b2;
+  --map-pill-partial-stroke: #b8730f;
+  --map-pill-partial-text: #6e4206;
+  --map-pill-complete-bg: #22945f;
+  --map-pill-complete-stroke: #12623d;
   --map-pill-complete-text: #ffffff;
-  --map-pill-selected-bg: #13283d;
-  --map-pill-selected-stroke: #e2b453;
-  --map-pill-selected-text: #fff7e2;
-  --map-node-bg: #faf6ed;
-  --map-node-stroke: #24364a;
-  --map-node-partial-bg: #f0ca6d;
-  --map-node-partial-stroke: #8e5a10;
-  --map-node-complete-bg: #349b6c;
-  --map-node-complete-stroke: #195d3e;
-  --map-node-selected-bg: #13283d;
-  --map-node-selected-stroke: #e5b754;
-  --map-label-fill: #102234;
-  --map-ref-fill: #3f556b;
-  --map-label-halo: #f5eedf;
-  --map-selected-label: #0f2133;
-  --map-selected-halo: #f6df9e;
+  --map-pill-selected-bg: #0d2238;
+  --map-pill-selected-stroke: #f0c45c;
+  --map-pill-selected-text: #fff8e6;
+  --map-node-bg: #fcfbf5;
+  --map-node-stroke: #1b3b57;
+  --map-node-partial-bg: #f2c458;
+  --map-node-partial-stroke: #8f5708;
+  --map-node-complete-bg: #26a66a;
+  --map-node-complete-stroke: #125c39;
+  --map-node-selected-bg: #0d2238;
+  --map-node-selected-stroke: #f0c45c;
+  --map-label-fill: #0d2238;
+  --map-ref-fill: #34526e;
+  --map-label-halo: #f6f6ea;
+  --map-selected-label: #0d2238;
+  --map-selected-halo: #f8df94;
 
   color: var(--text-primary);
   background: var(--surface-page);
 }
 
 :root[data-theme="dark"] {
-  --surface-page: #0a121d;
-  --surface-workspace: #0c1522;
-  --surface-card: #132132;
-  --surface-card-alt: #17273b;
-  --surface-subtle: #1b2d43;
-  --surface-input: #0e1a29;
-  --surface-hover: #1b2f47;
-  --surface-selected: #2a251a;
-  --surface-done: #112a21;
-  --surface-done-strong: #14362a;
-  --surface-method: #152437;
-  --surface-detail-method: #17283d;
+  --chrome-topbar: #07121e;
+  --chrome-sidebar: #091828;
+  --chrome-sidebar-hero: #06101c;
+  --chrome-border: #f0c45c;
+  --chrome-divider: rgba(120, 184, 235, 0.16);
+  --chrome-hover-bg: rgba(120, 184, 235, 0.13);
+  --chrome-active-bg: #f0c45c;
+  --chrome-active-text: #091524;
 
-  --border-card: rgba(130, 168, 204, 0.24);
-  --border-subtle: rgba(130, 168, 204, 0.16);
-  --border-strong: #37516d;
-  --border-done: #3b936a;
-  --border-accent: #e6b85c;
+  --surface-page: #06101b;
+  --surface-workspace: #091625;
+  --surface-card: #102136;
+  --surface-card-alt: #142840;
+  --surface-subtle: #18304a;
+  --surface-input: #0b1929;
+  --surface-hover: #172e47;
+  --surface-selected: #2a2415;
+  --surface-done: #0e2d22;
+  --surface-done-strong: #123b2c;
+  --surface-method: #12243a;
+  --surface-detail-method: #162b44;
 
-  --text-primary: #eef2f7;
-  --text-secondary: #bcc8d6;
-  --text-muted: #8ea1b7;
-  --text-eyebrow: #e6b85c;
-  --text-done: #6de0a7;
+  --border-card: rgba(120, 184, 235, 0.25);
+  --border-subtle: rgba(120, 184, 235, 0.16);
+  --border-strong: #375a7d;
+  --border-done: #3aa976;
+  --border-accent: #f0c45c;
 
-  --accent-gold: #e6b85c;
-  --accent-soft-bg: #362b17;
-  --accent-soft-text: #f3d692;
+  --text-primary: #f2f6fb;
+  --text-secondary: #bfd1e3;
+  --text-muted: #8ca5bf;
+  --text-eyebrow: #f0c45c;
+  --text-done: #6be4aa;
 
-  --version-bd-bg: rgba(118, 182, 232, 0.2);
-  --version-bd-text: #9fd0f5;
-  --version-bd-border: rgba(118, 182, 232, 0.42);
-  --version-sp-bg: rgba(230, 167, 194, 0.18);
-  --version-sp-text: #f0bdd2;
-  --version-sp-border: rgba(230, 167, 194, 0.4);
-  --chance-bg: rgba(85, 201, 139, 0.16);
-  --chance-text: #85e3b2;
-  --chance-border: rgba(85, 201, 139, 0.38);
+  --accent-gold: #f0c45c;
+  --accent-soft-bg: #3b2d12;
+  --accent-soft-text: #fae096;
 
-  --check-border: #4e6985;
-  --check-bg: rgba(14, 26, 41, 0.7);
-  --check-done-bg: #55c98b;
-  --check-done-border: #55c98b;
-  --check-done-text: #061710;
+  --version-bd-bg: rgba(94, 182, 235, 0.2);
+  --version-bd-text: #9fd8fc;
+  --version-bd-border: rgba(94, 182, 235, 0.46);
+  --version-sp-bg: rgba(235, 145, 185, 0.18);
+  --version-sp-text: #f7bdd6;
+  --version-sp-border: rgba(235, 145, 185, 0.44);
+  --chance-bg: rgba(66, 212, 140, 0.17);
+  --chance-text: #86ebb8;
+  --chance-border: rgba(66, 212, 140, 0.42);
 
-  --shadow-card: 0 4px 14px rgba(3, 8, 15, 0.32);
-  --shadow-hover: 0 8px 20px rgba(3, 8, 15, 0.45);
-  --shadow-elevated: 0 12px 28px rgba(2, 6, 12, 0.48);
+  --check-border: #55789b;
+  --check-bg: rgba(9, 21, 36, 0.78);
+  --check-done-bg: #48cf8e;
+  --check-done-border: #48cf8e;
+  --check-done-text: #061810;
 
-  /* Map Tokens (Sinnoh Night Atlas) */
-  --map-frame-bg: #0f2133;
-  --map-hud-bg: #142437;
-  --map-legend-bg: rgba(17, 30, 46, 0.96);
-  --map-tooltip-bg: rgba(19, 33, 50, 0.96);
-  --map-sea-1: #0b1826;
-  --map-sea-2: #0f2133;
-  --map-sea-3: #13283d;
-  --map-grid: rgba(140, 182, 218, 0.08);
-  --map-coast-halo: rgba(118, 182, 232, 0.14);
-  --map-land-1: #1a2c3f;
-  --map-land-2: #162637;
-  --map-land-3: #122030;
-  --map-land-stroke: #4c6c8c;
-  --map-snow: #385069;
-  --map-relief: rgba(168, 196, 224, 0.25);
-  --map-lake-fill: #1c4c68;
-  --map-lake-stroke: #5b99bd;
-  --map-region-text: rgba(196, 214, 232, 0.25);
-  --map-compass-ring: rgba(19, 33, 50, 0.85);
-  --map-compass-stroke: #88a7c4;
-  --map-compass-south: #e6b85c;
-  --map-route-casing: rgba(12, 21, 34, 0.88);
-  --map-route-line: #7a93ad;
-  --map-route-water: #5aa3cc;
-  --map-route-partial: #e6b85c;
-  --map-route-complete: #55c98b;
-  --map-route-selected: #f2c86b;
-  --map-route-selected-casing: #132132;
-  --map-pill-bg: #1c2f45;
-  --map-pill-stroke: #6e8fad;
-  --map-pill-text: #eef3f9;
-  --map-pill-partial-bg: #453516;
-  --map-pill-partial-stroke: #e6b85c;
-  --map-pill-partial-text: #fae3a8;
-  --map-pill-complete-bg: #1e6f4c;
-  --map-pill-complete-stroke: #6de0a7;
-  --map-pill-complete-text: #f3fff9;
-  --map-pill-selected-bg: #e6b85c;
-  --map-pill-selected-stroke: #fff3cf;
-  --map-pill-selected-text: #101f30;
-  --map-node-bg: #1f344c;
-  --map-node-stroke: #9ab8d4;
-  --map-node-partial-bg: #e6b85c;
-  --map-node-partial-stroke: #fff0c4;
-  --map-node-complete-bg: #55c98b;
+  --shadow-card: 0 4px 16px rgba(2, 7, 14, 0.36);
+  --shadow-hover: 0 8px 22px rgba(2, 7, 14, 0.48);
+  --shadow-elevated: 0 12px 30px rgba(1, 5, 11, 0.54);
+
+  /* Map Tokens (Sinnoh Midnight Navy + Gold Atlas) */
+  --map-frame-bg: #08192b;
+  --map-hud-bg: #0f2034;
+  --map-legend-bg: rgba(13, 28, 46, 0.96);
+  --map-tooltip-bg: rgba(15, 31, 50, 0.97);
+  --map-sea-1: #05111d;
+  --map-sea-2: #08192b;
+  --map-sea-3: #0b2238;
+  --map-grid: rgba(120, 184, 235, 0.08);
+  --map-coast-halo: rgba(94, 182, 235, 0.24);
+  --map-land-1: #243d4c;
+  --map-land-2: #1e3545;
+  --map-land-3: #192e3d;
+  --map-land-stroke: #6ba5c9;
+  --map-snow: #4f7996;
+  --map-relief: rgba(158, 204, 236, 0.24);
+  --map-lake-fill: #154e70;
+  --map-lake-stroke: #5fb0df;
+  --map-region-text: rgba(188, 218, 242, 0.26);
+  --map-compass-ring: rgba(15, 31, 50, 0.88);
+  --map-compass-stroke: #8bb8d9;
+  --map-compass-south: #f0c45c;
+  --map-route-casing: rgba(8, 20, 34, 0.9);
+  --map-route-line: #7da0bf;
+  --map-route-water: #4eb2e6;
+  --map-route-partial: #f0c45c;
+  --map-route-complete: #48cf8e;
+  --map-route-selected: #ffd369;
+  --map-route-selected-casing: #0d1d2f;
+  --map-pill-bg: #172e45;
+  --map-pill-stroke: #75a3c7;
+  --map-pill-text: #f4f8fc;
+  --map-pill-partial-bg: #4a3712;
+  --map-pill-partial-stroke: #f0c45c;
+  --map-pill-partial-text: #fde5a2;
+  --map-pill-complete-bg: #1b734c;
+  --map-pill-complete-stroke: #6be4aa;
+  --map-pill-complete-text: #f2fff8;
+  --map-pill-selected-bg: #f0c45c;
+  --map-pill-selected-stroke: #fff5d6;
+  --map-pill-selected-text: #091524;
+  --map-node-bg: #1a334d;
+  --map-node-stroke: #a1cae8;
+  --map-node-partial-bg: #f0c45c;
+  --map-node-partial-stroke: #fff1c9;
+  --map-node-complete-bg: #48cf8e;
   --map-node-complete-stroke: #dcffec;
-  --map-node-selected-bg: #e6b85c;
+  --map-node-selected-bg: #f0c45c;
   --map-node-selected-stroke: #ffffff;
-  --map-label-fill: #f0f5fa;
-  --map-ref-fill: #a7bacf;
-  --map-label-halo: #122030;
-  --map-selected-label: #ffd97d;
-  --map-selected-halo: #0c1724;
+  --map-label-fill: #f4f8fc;
+  --map-ref-fill: #acc4db;
+  --map-label-halo: #0b1c2d;
+  --map-selected-label: #ffdc7a;
+  --map-selected-halo: #06111d;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --surface-page: #0a121d;
-    --surface-workspace: #0c1522;
-    --surface-card: #132132;
-    --surface-card-alt: #17273b;
-    --surface-subtle: #1b2d43;
-    --surface-input: #0e1a29;
-    --surface-hover: #1b2f47;
-    --surface-selected: #2a251a;
-    --surface-done: #112a21;
-    --surface-done-strong: #14362a;
-    --surface-method: #152437;
-    --surface-detail-method: #17283d;
+    --chrome-topbar: #07121e;
+    --chrome-sidebar: #091828;
+    --chrome-sidebar-hero: #06101c;
+    --chrome-border: #f0c45c;
+    --chrome-divider: rgba(120, 184, 235, 0.16);
+    --chrome-hover-bg: rgba(120, 184, 235, 0.13);
+    --chrome-active-bg: #f0c45c;
+    --chrome-active-text: #091524;
 
-    --border-card: rgba(130, 168, 204, 0.24);
-    --border-subtle: rgba(130, 168, 204, 0.16);
-    --border-strong: #37516d;
-    --border-done: #3b936a;
-    --border-accent: #e6b85c;
+    --surface-page: #06101b;
+    --surface-workspace: #091625;
+    --surface-card: #102136;
+    --surface-card-alt: #142840;
+    --surface-subtle: #18304a;
+    --surface-input: #0b1929;
+    --surface-hover: #172e47;
+    --surface-selected: #2a2415;
+    --surface-done: #0e2d22;
+    --surface-done-strong: #123b2c;
+    --surface-method: #12243a;
+    --surface-detail-method: #162b44;
 
-    --text-primary: #eef2f7;
-    --text-secondary: #bcc8d6;
-    --text-muted: #8ea1b7;
-    --text-eyebrow: #e6b85c;
-    --text-done: #6de0a7;
+    --border-card: rgba(120, 184, 235, 0.25);
+    --border-subtle: rgba(120, 184, 235, 0.16);
+    --border-strong: #375a7d;
+    --border-done: #3aa976;
+    --border-accent: #f0c45c;
 
-    --accent-gold: #e6b85c;
-    --accent-soft-bg: #362b17;
-    --accent-soft-text: #f3d692;
+    --text-primary: #f2f6fb;
+    --text-secondary: #bfd1e3;
+    --text-muted: #8ca5bf;
+    --text-eyebrow: #f0c45c;
+    --text-done: #6be4aa;
 
-    --version-bd-bg: rgba(118, 182, 232, 0.2);
-    --version-bd-text: #9fd0f5;
-    --version-bd-border: rgba(118, 182, 232, 0.42);
-    --version-sp-bg: rgba(230, 167, 194, 0.18);
-    --version-sp-text: #f0bdd2;
-    --version-sp-border: rgba(230, 167, 194, 0.4);
-    --chance-bg: rgba(85, 201, 139, 0.16);
-    --chance-text: #85e3b2;
-    --chance-border: rgba(85, 201, 139, 0.38);
+    --accent-gold: #f0c45c;
+    --accent-soft-bg: #3b2d12;
+    --accent-soft-text: #fae096;
 
-    --check-border: #4e6985;
-    --check-bg: rgba(14, 26, 41, 0.7);
-    --check-done-bg: #55c98b;
-    --check-done-border: #55c98b;
-    --check-done-text: #061710;
+    --version-bd-bg: rgba(94, 182, 235, 0.2);
+    --version-bd-text: #9fd8fc;
+    --version-bd-border: rgba(94, 182, 235, 0.46);
+    --version-sp-bg: rgba(235, 145, 185, 0.18);
+    --version-sp-text: #f7bdd6;
+    --version-sp-border: rgba(235, 145, 185, 0.44);
+    --chance-bg: rgba(66, 212, 140, 0.17);
+    --chance-text: #86ebb8;
+    --chance-border: rgba(66, 212, 140, 0.42);
 
-    --shadow-card: 0 4px 14px rgba(3, 8, 15, 0.32);
-    --shadow-hover: 0 8px 20px rgba(3, 8, 15, 0.45);
-    --shadow-elevated: 0 12px 28px rgba(2, 6, 12, 0.48);
+    --check-border: #55789b;
+    --check-bg: rgba(9, 21, 36, 0.78);
+    --check-done-bg: #48cf8e;
+    --check-done-border: #48cf8e;
+    --check-done-text: #061810;
 
-    --map-frame-bg: #0f2133;
-    --map-hud-bg: #142437;
-    --map-legend-bg: rgba(17, 30, 46, 0.96);
-    --map-tooltip-bg: rgba(19, 33, 50, 0.96);
-    --map-sea-1: #0b1826;
-    --map-sea-2: #0f2133;
-    --map-sea-3: #13283d;
-    --map-grid: rgba(140, 182, 218, 0.08);
-    --map-coast-halo: rgba(118, 182, 232, 0.14);
-    --map-land-1: #1a2c3f;
-    --map-land-2: #162637;
-    --map-land-3: #122030;
-    --map-land-stroke: #4c6c8c;
-    --map-snow: #385069;
-    --map-relief: rgba(168, 196, 224, 0.25);
-    --map-lake-fill: #1c4c68;
-    --map-lake-stroke: #5b99bd;
-    --map-region-text: rgba(196, 214, 232, 0.25);
-    --map-compass-ring: rgba(19, 33, 50, 0.85);
-    --map-compass-stroke: #88a7c4;
-    --map-compass-south: #e6b85c;
-    --map-route-casing: rgba(12, 21, 34, 0.88);
-    --map-route-line: #7a93ad;
-    --map-route-water: #5aa3cc;
-    --map-route-partial: #e6b85c;
-    --map-route-complete: #55c98b;
-    --map-route-selected: #f2c86b;
-    --map-route-selected-casing: #132132;
-    --map-pill-bg: #1c2f45;
-    --map-pill-stroke: #6e8fad;
-    --map-pill-text: #eef3f9;
-    --map-pill-partial-bg: #453516;
-    --map-pill-partial-stroke: #e6b85c;
-    --map-pill-partial-text: #fae3a8;
-    --map-pill-complete-bg: #1e6f4c;
-    --map-pill-complete-stroke: #6de0a7;
-    --map-pill-complete-text: #f3fff9;
-    --map-pill-selected-bg: #e6b85c;
-    --map-pill-selected-stroke: #fff3cf;
-    --map-pill-selected-text: #101f30;
-    --map-node-bg: #1f344c;
-    --map-node-stroke: #9ab8d4;
-    --map-node-partial-bg: #e6b85c;
-    --map-node-partial-stroke: #fff0c4;
-    --map-node-complete-bg: #55c98b;
+    --shadow-card: 0 4px 16px rgba(2, 7, 14, 0.36);
+    --shadow-hover: 0 8px 22px rgba(2, 7, 14, 0.48);
+    --shadow-elevated: 0 12px 30px rgba(1, 5, 11, 0.54);
+
+    --map-frame-bg: #08192b;
+    --map-hud-bg: #0f2034;
+    --map-legend-bg: rgba(13, 28, 46, 0.96);
+    --map-tooltip-bg: rgba(15, 31, 50, 0.97);
+    --map-sea-1: #05111d;
+    --map-sea-2: #08192b;
+    --map-sea-3: #0b2238;
+    --map-grid: rgba(120, 184, 235, 0.08);
+    --map-coast-halo: rgba(94, 182, 235, 0.24);
+    --map-land-1: #243d4c;
+    --map-land-2: #1e3545;
+    --map-land-3: #192e3d;
+    --map-land-stroke: #6ba5c9;
+    --map-snow: #4f7996;
+    --map-relief: rgba(158, 204, 236, 0.24);
+    --map-lake-fill: #154e70;
+    --map-lake-stroke: #5fb0df;
+    --map-region-text: rgba(188, 218, 242, 0.26);
+    --map-compass-ring: rgba(15, 31, 50, 0.88);
+    --map-compass-stroke: #8bb8d9;
+    --map-compass-south: #f0c45c;
+    --map-route-casing: rgba(8, 20, 34, 0.9);
+    --map-route-line: #7da0bf;
+    --map-route-water: #4eb2e6;
+    --map-route-partial: #f0c45c;
+    --map-route-complete: #48cf8e;
+    --map-route-selected: #ffd369;
+    --map-route-selected-casing: #0d1d2f;
+    --map-pill-bg: #172e45;
+    --map-pill-stroke: #75a3c7;
+    --map-pill-text: #f4f8fc;
+    --map-pill-partial-bg: #4a3712;
+    --map-pill-partial-stroke: #f0c45c;
+    --map-pill-partial-text: #fde5a2;
+    --map-pill-complete-bg: #1b734c;
+    --map-pill-complete-stroke: #6be4aa;
+    --map-pill-complete-text: #f2fff8;
+    --map-pill-selected-bg: #f0c45c;
+    --map-pill-selected-stroke: #fff5d6;
+    --map-pill-selected-text: #091524;
+    --map-node-bg: #1a334d;
+    --map-node-stroke: #a1cae8;
+    --map-node-partial-bg: #f0c45c;
+    --map-node-partial-stroke: #fff1c9;
+    --map-node-complete-bg: #48cf8e;
     --map-node-complete-stroke: #dcffec;
-    --map-node-selected-bg: #e6b85c;
+    --map-node-selected-bg: #f0c45c;
     --map-node-selected-stroke: #ffffff;
-    --map-label-fill: #f0f5fa;
-    --map-ref-fill: #a7bacf;
-    --map-label-halo: #122030;
-    --map-selected-label: #ffd97d;
-    --map-selected-halo: #0c1724;
+    --map-label-fill: #f4f8fc;
+    --map-ref-fill: #acc4db;
+    --map-label-halo: #0b1c2d;
+    --map-selected-label: #ffdc7a;
+    --map-selected-halo: #06111d;
   }
 }
 
@@ -1622,6 +1649,56 @@ body {
 .main-content {
   background: var(--surface-workspace);
   color: var(--text-primary);
+}
+.topbar {
+  background: var(--chrome-topbar);
+  border-bottom: 2px solid var(--chrome-border);
+}
+.brand-mark {
+  background: var(--chrome-active-bg);
+  color: var(--chrome-active-text);
+  border-color: var(--chrome-border);
+}
+.sidebar {
+  background: var(--chrome-sidebar);
+  border-right-color: var(--chrome-divider);
+}
+.progress-hero {
+  background: var(--chrome-sidebar-hero);
+  border-bottom-color: var(--chrome-divider);
+}
+.progress-bar span {
+  background: linear-gradient(90deg, #d4972a, #f2cf78);
+}
+.sidebar-toggle:hover,
+.nav-item:hover {
+  background: var(--chrome-hover-bg);
+  border-color: rgba(158, 200, 232, 0.35);
+  color: #eef5fc;
+}
+.nav-item:hover > svg {
+  color: #f2cf78;
+}
+.nav-item.active,
+.nav-item.active:hover {
+  color: var(--chrome-active-text);
+  background: var(--chrome-active-bg);
+  border-color: var(--chrome-border);
+  box-shadow: 0 3px 10px rgba(4, 12, 22, 0.28);
+}
+.nav-item.active > svg,
+.nav-item.active:hover > svg {
+  color: var(--chrome-active-text);
+}
+.ghost-button {
+  border-color: rgba(158, 200, 232, 0.28);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d6e6f5;
+}
+.ghost-button:hover {
+  background: rgba(242, 207, 120, 0.14);
+  border-color: var(--chrome-border);
+  color: #fff8e6;
 }
 .eyebrow,
 .section-heading > div > svg {
@@ -1662,6 +1739,9 @@ h1 {
 }
 .summary-pill-bar {
   background: var(--border-subtle);
+}
+.summary-pill-bar i {
+  background: linear-gradient(90deg, var(--accent-gold), #26a66a);
 }
 
 /* Toolbar, Search, Clear Button & Filters */
@@ -1746,14 +1826,14 @@ h1 {
   background: var(--surface-hover);
 }
 .filter-pill-btn.active {
-  background: #13283d;
-  color: #f7f1e5;
-  border-color: #13283d;
+  background: #0d2238;
+  color: #fff8e6;
+  border-color: #0d2238;
 }
 :root[data-theme="dark"] .filter-pill-btn.active {
-  background: #e6b85c;
-  color: #101f30;
-  border-color: #e6b85c;
+  background: #f0c45c;
+  color: #091524;
+  border-color: #f0c45c;
 }
 .list-filter-count {
   margin-left: auto;
@@ -2028,17 +2108,17 @@ h1 {
   background: var(--surface-hover);
 }
 .view-mode-btn.active {
-  background: #13283d;
-  color: #f7f1e5;
-  border-color: #13283d;
+  background: #0d2238;
+  color: #fff8e6;
+  border-color: #0d2238;
 }
 :root[data-theme="dark"] .view-mode-btn.active {
-  background: #e6b85c;
-  color: #101f30;
-  border-color: #e6b85c;
+  background: #f0c45c;
+  color: #091524;
+  border-color: #f0c45c;
 }
 :root[data-theme="dark"] .view-mode-btn.active svg {
-  color: #101f30;
+  color: #091524;
 }
 
 /* Map Workspace Grid Ordering (Desktop vs Tablet/Mobile) */
@@ -2146,14 +2226,14 @@ h1 {
   border-color: var(--border-accent);
 }
 .map-region-btn.active {
-  background: #13283d;
-  color: #f7f1e5;
-  border-color: #13283d;
+  background: #0d2238;
+  color: #fff8e6;
+  border-color: #0d2238;
 }
 :root[data-theme="dark"] .map-region-btn.active {
-  background: #e6b85c;
-  color: #101f30;
-  border-color: #e6b85c;
+  background: #f0c45c;
+  color: #091524;
+  border-color: #f0c45c;
 }
 .sinnoh-map-legend {
   border-top-color: var(--border-subtle);
@@ -2215,14 +2295,14 @@ h1 {
   background: var(--surface-done);
 }
 .map-dock-chip.is-selected {
-  border-color: #13283d;
-  background: #13283d;
-  color: #f7f1e5;
+  border-color: #0d2238;
+  background: #0d2238;
+  color: #fff8e6;
 }
 :root[data-theme="dark"] .map-dock-chip.is-selected {
-  border-color: #e6b85c;
-  background: #e6b85c;
-  color: #101f30;
+  border-color: #f0c45c;
+  background: #f0c45c;
+  color: #091524;
 }
 .map-dock-chip-top span,
 .map-dock-chip small {
@@ -2230,7 +2310,7 @@ h1 {
 }
 .map-dock-chip.is-selected .map-dock-chip-top span,
 .map-dock-chip.is-selected small {
-  color: #d6c59c;
+  color: #e8cb84;
 }
 :root[data-theme="dark"] .map-dock-chip.is-selected .map-dock-chip-top span,
 :root[data-theme="dark"] .map-dock-chip.is-selected small {
@@ -2431,17 +2511,17 @@ h1 {
   :root:not([data-theme="light"]) .filter-pill-btn.active,
   :root:not([data-theme="light"]) .view-mode-btn.active,
   :root:not([data-theme="light"]) .map-region-btn.active {
-    background: #e6b85c;
-    color: #101f30;
-    border-color: #e6b85c;
+    background: #f0c45c;
+    color: #091524;
+    border-color: #f0c45c;
   }
   :root:not([data-theme="light"]) .view-mode-btn.active svg {
-    color: #101f30;
+    color: #091524;
   }
   :root:not([data-theme="light"]) .map-dock-chip.is-selected {
-    border-color: #e6b85c;
-    background: #e6b85c;
-    color: #101f30;
+    border-color: #f0c45c;
+    background: #f0c45c;
+    color: #091524;
   }
   :root:not([data-theme="light"]) .map-dock-chip.is-selected .map-dock-chip-top span,
   :root:not([data-theme="light"]) .map-dock-chip.is-selected small {
@@ -2492,7 +2572,7 @@ h1 {
   .sidebar.collapsed .sidebar-toggle .mobile-nav-current {
     display: inline-flex;
     margin-left: auto;
-    color: #e6bf67;
+    color: #f2cf78;
     font: 600 10.5px 'IBM Plex Mono', monospace;
     white-space: nowrap;
   }

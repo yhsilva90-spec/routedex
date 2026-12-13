@@ -62,20 +62,20 @@ const MAP_PALETTE: Record<ThemeMode, {
   landStroke: string;
 }> = {
   light: {
-    sea: ['#d3e3e8', '#c5d9e0', '#b8ced7'],
-    land: ['#f6f0e1', '#efe4cc', '#e7d9bc'],
-    snow: '#f7fafc',
-    grid: 'rgba(36, 54, 74, 0.08)',
-    coastHalo: 'rgba(255, 255, 255, 0.45)',
-    landStroke: '#2a4158',
+    sea: ['#a5d2e4', '#8cc1d9', '#75aecb'],
+    land: ['#eff1dc', '#e5e7ca', '#d9ddba'],
+    snow: '#f2f9fd',
+    grid: 'rgba(15, 58, 92, 0.09)',
+    coastHalo: 'rgba(255, 255, 255, 0.58)',
+    landStroke: '#1d3d56',
   },
   dark: {
-    sea: ['#0b1826', '#0f2133', '#13283d'],
-    land: ['#1a2c3f', '#162637', '#122030'],
-    snow: '#385069',
-    grid: 'rgba(140, 182, 218, 0.08)',
-    coastHalo: 'rgba(118, 182, 232, 0.14)',
-    landStroke: '#4c6c8c',
+    sea: ['#05111d', '#08192b', '#0b2238'],
+    land: ['#243d4c', '#1e3545', '#192e3d'],
+    snow: '#4f7996',
+    grid: 'rgba(120, 184, 235, 0.08)',
+    coastHalo: 'rgba(94, 182, 235, 0.24)',
+    landStroke: '#6ba5c9',
   },
 };
 
@@ -396,7 +396,7 @@ export function SinnohMap({
             <stop offset="100%" stopColor={palette.snow} stopOpacity={0} />
           </linearGradient>
           <filter id="land-shadow" x="-5%" y="-5%" width="110%" height="110%">
-            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#07111c" floodOpacity="0.22" />
+            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#07111c" floodOpacity="0.26" />
           </filter>
         </defs>
 
