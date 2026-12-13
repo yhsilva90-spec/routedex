@@ -123,6 +123,7 @@ export function SinnohMap({
   const [dragging, setDragging] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const didDragRef = useRef(false);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -231,9 +232,6 @@ export function SinnohMap({
   };
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    const isInteractive = Boolean((event.target as HTMLElement | SVGElement).closest('[data-map-interactive="true"]'));
-    if (isInteractive && pointersRef.current.size === 0) return;
-
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
     if (pointersRef.current.size === 2) {
@@ -251,15 +249,9 @@ export function SinnohMap({
       return;
     }
 
-    if (zoom <= 1 || isInteractive) return;
-    setDragging(true);
-    setActiveRegion('custom');
+    if (zoom <= 1) return;
+    didDragRef.current = false;
     dragStartRef.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Ignore pointer capture errors on synthetic events
-    }
   };
 
   const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -275,7 +267,20 @@ export function SinnohMap({
       return;
     }
 
-    if (!dragging || !dragStartRef.current || !svgRef.current) return;
+    if (!dragStartRef.current || !svgRef.current) return;
+    if (!dragging) {
+      const dist = Math.hypot(event.clientX - dragStartRef.current.x, event.clientY - dragStartRef.current.y);
+      if (dist <= 6) return;
+      didDragRef.current = true;
+      setDragging(true);
+      setActiveRegion('custom');
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore pointer capture errors on synthetic events
+      }
+    }
+
     const rect = svgRef.current.getBoundingClientRect();
     const scaleX = SINNOH_VIEWBOX.width / rect.width;
     const scaleY = SINNOH_VIEWBOX.height / rect.height;
@@ -292,6 +297,9 @@ export function SinnohMap({
     if (pointersRef.current.size === 0) {
       setDragging(false);
       dragStartRef.current = null;
+      if (didDragRef.current) {
+        setTimeout(() => { didDragRef.current = false; }, 0);
+      }
     }
   };
 
@@ -575,7 +583,7 @@ export function SinnohMap({
                 tabIndex={0}
                 aria-label={`${loc.name} · ${info.captured} de ${info.total} capturados`}
                 aria-pressed={isSelected}
-                onClick={() => onSelect(route.id)}
+                onClick={() => { if (didDragRef.current) return; onSelect(route.id); }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
@@ -624,7 +632,7 @@ export function SinnohMap({
                 tabIndex={0}
                 aria-label={`${getCompactLocationName(loc.name)} · ${info.captured} de ${info.total} capturados`}
                 aria-pressed={isSelected}
-                onClick={() => onSelect(node.id)}
+                onClick={() => { if (didDragRef.current) return; onSelect(node.id); }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();

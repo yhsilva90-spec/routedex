@@ -3183,10 +3183,11 @@ h1 {
 
 /* ===== Pokédex: melhor distribuição de colunas, espaçamento e respiro dos cards ===== */
 .dex-view { gap: 20px; }
-.dex-grid { grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 14px; }
-.dex-card { min-height: 90px; padding: 12px 14px; gap: 12px; }
-.dex-main { display: flex; flex-direction: column; gap: 5px; }
-.dex-name strong { font-size: 13px; }
+.dex-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.dex-card { min-height: 94px; padding: 13px 15px; gap: 13px; }
+.dex-main { display: flex; flex-direction: column; gap: 6px; }
+.dex-name strong { font-size: 13.5px; }
+.dex-types { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 @media (max-width: 600px) {
   .dex-grid { grid-template-columns: 1fr; gap: 10px; }
   .dex-card { min-height: 78px; padding: 10px 12px; gap: 10px; }
