@@ -15,6 +15,7 @@ import { getAcquisitionGroupLabel } from './domain/acquisitions';
 import { getCompactLocationName, getLocationVisual, type LocationVisualKind } from './domain/locationVisuals';
 import { getPokemonTypeTone } from './domain/typeVisuals';
 import { loadStoredProgress, requestPersistentBrowserStorage, saveStoredProgress } from './domain/storage';
+import { parseProgress, serializeProgress } from './domain/progress';
 import { cycleThemePreference, getLegendaryTheme, loadThemePreference, resolveTheme, saveThemePreference, type ThemeMode, type ThemePreference } from './domain/theme';
 import { CaveIcon, CityIcon, ChecklistIcon, CompassIcon, DialgaCrestIcon, DungeonIcon, FishingEncounterIcon, ForestIcon, GrassEncounterIcon, IslandIcon, LeagueBadgeIcon, MapAtlasIcon, PalkiaCrestIcon, ParkIcon, PokedexIcon, RadarEncounterIcon, RoutePathIcon, SurfEncounterIcon, SwarmEncounterIcon, TmScrollIcon, WaterIcon } from './ui/icons';
 import { getRegion, regions } from './data/regions';
@@ -32,12 +33,22 @@ const categories = [
   { key: 'special', label: 'Especiais', icon: CompassIcon },
 ] as const;
 
-function loadProgress(): ProgressState {
+function loadProgressForGame(gameId: GameId): ProgressState {
   try {
-    return loadStoredProgress(window.localStorage);
+    const raw = window.localStorage.getItem(`routedex.progress.${gameId}`);
+    if (raw) return parseProgress(raw);
+    if (gameId === 'bdsp') return loadStoredProgress(window.localStorage);
+    return createProgress();
   } catch {
     return createProgress();
   }
+}
+
+function saveProgressForGame(gameId: GameId, progress: ProgressState) {
+  try {
+    window.localStorage.setItem(`routedex.progress.${gameId}`, serializeProgress(progress));
+    if (gameId === 'bdsp') saveStoredProgress(window.localStorage, progress);
+  } catch { /* Exportar continua disponível se o navegador bloquear storage. */ }
 }
 
 function loadInitialThemePreference(): ThemePreference {
@@ -67,7 +78,10 @@ function App() {
   const [themePreference, setThemePreference] = useState<ThemePreference>(loadInitialThemePreference);
   const theme: ThemeMode = resolveTheme(themePreference, prefersDark);
   const legendary = getLegendaryTheme(theme);
-  const [progress, setProgress] = useState<ProgressState>(loadProgress);
+  const [progress, setProgress] = useState<ProgressState>(() => loadProgressForGame(gameId));
+  useEffect(() => {
+    setProgress(loadProgressForGame(gameId));
+  }, [gameId]);
   const [query, setQuery] = useState('');
   const [version, setVersion] = useState<VersionFilter>('all');
   const [time, setTime] = useState<TimeFilter>('all');
@@ -106,8 +120,8 @@ function App() {
   }, [progress, syncCode]);
 
   useEffect(() => {
-    try { saveStoredProgress(window.localStorage, progress); } catch { /* Exportar continua disponível se o navegador bloquear storage. */ }
-  }, [progress]);
+    saveProgressForGame(gameId, progress);
+  }, [gameId, progress]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.themeMode = themePreference;
@@ -366,8 +380,11 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
     }
   };
 
+  const versionOptions: [string, string][] = mapId === 'johto'
+    ? [['all', 'HG + SS'], ['BD', 'HeartGold'], ['SP', 'SoulSilver']]
+    : [['all', 'BD + SP'], ['BD', 'Brilliant Diamond'], ['SP', 'Shining Pearl']];
   const toolbarEl = (
-    <div className="toolbar"><label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar Pokémon ou localização..." />{query && <button type="button" className="search-clear" aria-label="Limpar busca" onClick={() => setQuery('')}><X size={14} /></button>}</label><div className="toolbar-label"><Filter size={15} /> Filtros</div><FilterSelect label="Versão" value={version} onChange={(value) => setVersion(value as VersionFilter)} options={[['all', 'BD + SP'], ['BD', 'Brilliant Diamond'], ['SP', 'Shining Pearl']]} /><FilterSelect label="Horário" value={time} onChange={(value) => setTime(value as TimeFilter)} options={[['all', 'Qualquer horário'], ['morning', 'Manhã'], ['day', 'Dia'], ['night', 'Noite'], ['unknown', 'Não confirmado']]} /><FilterSelect label="Status" value={status} onChange={(value) => setStatus(value as typeof status)} options={[['all', 'Todos'], ['open', 'Em aberto'], ['complete', 'Completos']]} /></div>
+    <div className="toolbar"><label className="search-box"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar Pokémon ou localização..." />{query && <button type="button" className="search-clear" aria-label="Limpar busca" onClick={() => setQuery('')}><X size={14} /></button>}</label><div className="toolbar-label"><Filter size={15} /> Filtros</div><FilterSelect label="Versão" value={version} onChange={(value) => setVersion(value as VersionFilter)} options={versionOptions} /><FilterSelect label="Horário" value={time} onChange={(value) => setTime(value as TimeFilter)} options={[['all', 'Qualquer horário'], ['morning', 'Manhã'], ['day', 'Dia'], ['night', 'Noite'], ['unknown', 'Não confirmado']]} /><FilterSelect label="Status" value={status} onChange={(value) => setStatus(value as typeof status)} options={[['all', 'Todos'], ['open', 'Em aberto'], ['complete', 'Completos']]} /></div>
   );
 
   return <>

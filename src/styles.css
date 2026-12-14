@@ -3231,3 +3231,7 @@ h1 {
 .app-shell[data-game="hgss"].theme-dark .topbar {
   background: linear-gradient(90deg, #13294b 0%, #1d4e89 52%, #4a7ba8 100%);
 }
+.league-grid {
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)) !important;
+  gap: 14px !important;
+}
