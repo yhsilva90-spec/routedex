@@ -3207,3 +3207,27 @@ h1 {
   background: #131d2b;
   color: #e9eef6;
 }
+.league-card-body { gap: 12px; }
+.league-copy { min-width: 0; flex: 1 1 0; padding-right: 4px; }
+.league-badge { margin-left: auto; }
+.league-badge .safe-image,
+.badge-slot-art .safe-image {
+  background: #141a24 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* ===== Temas HGSS: Ho-Oh (claro) & Lugia (escuro) ===== */
+.app-shell[data-game="hgss"].theme-light {
+  --accent: #c83e2b;
+  --accent-strong: #d4941c;
+}
+.app-shell[data-game="hgss"].theme-light .topbar {
+  background: linear-gradient(90deg, #b8291f 0%, #d87a1e 52%, #e8b938 100%);
+}
+.app-shell[data-game="hgss"].theme-dark {
+  --accent: #7ec8f2;
+  --accent-strong: #b8d4ec;
+}
+.app-shell[data-game="hgss"].theme-dark .topbar {
+  background: linear-gradient(90deg, #13294b 0%, #1d4e89 52%, #4a7ba8 100%);
+}

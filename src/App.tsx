@@ -19,6 +19,7 @@ import { cycleThemePreference, getLegendaryTheme, loadThemePreference, resolveTh
 import { CaveIcon, CityIcon, ChecklistIcon, CompassIcon, DialgaCrestIcon, DungeonIcon, FishingEncounterIcon, ForestIcon, GrassEncounterIcon, IslandIcon, LeagueBadgeIcon, MapAtlasIcon, PalkiaCrestIcon, ParkIcon, PokedexIcon, RadarEncounterIcon, RoutePathIcon, SurfEncounterIcon, SwarmEncounterIcon, TmScrollIcon, WaterIcon } from './ui/icons';
 import { getRegion, regions } from './data/regions';
 import { SinnohMap, SinnohMapDock } from './ui/SinnohMap';
+import { JohtoMap } from './ui/JohtoMap';
 import { evolutionMethods } from './data/evolutionMethods';
 import { buildHashRoute, parseHashRoute, type GameId, type Tab } from './domain/router';
 
@@ -62,9 +63,6 @@ function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
-  useEffect(() => {
-    if (region.mapId !== 'sinnoh' && viewMode === 'map') setViewMode('list');
-  }, [region.mapId, viewMode]);
   const [prefersDark, setPrefersDark] = useState<boolean>(() => Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
   const [themePreference, setThemePreference] = useState<ThemePreference>(loadInitialThemePreference);
   const theme: ThemeMode = resolveTheme(themePreference, prefersDark);
@@ -210,7 +208,7 @@ function App() {
   const themeActionLabel = `${currentThemeLabel}. Clique para ${nextThemeLabel}`;
 
   return (
-    <div className={`app-shell ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`}>
+    <div className={`app-shell theme-${theme} ${sidebarCollapsed ? 'sidebar-collapsed' : 'sidebar-expanded'}`} data-game={gameId}>
       <header className="topbar">
         <div className="brand-lockup">
           <div className="brand-mark">{theme === 'dark' ? <DialgaCrestIcon size={22} /> : <PalkiaCrestIcon size={22} />}</div>
@@ -284,7 +282,7 @@ function App() {
               <SummaryPill label="TMs" value={`${tmDone}/${tms.length}`} percent={Math.round((tmDone / tms.length) * 100)} />
             </div>
           </div>
-          {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter, viewMode }} />}
+          {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter, viewMode, locationsList: region.locations, mapId: region.mapId }} />}
           {tab === 'sinnoh' && <DexView items={region.regionalPokemon} progress={progress} onToggle={toggleEncounter} title={region.name} />}
           {tab === 'national' && <DexView items={pokemon} progress={progress} onToggle={toggleEncounter} title="National" />}
           {tab === 'league' && <LeagueView progress={progress} onToggle={toggleLeagueTask} gymLeaders={region.gymLeaders} eliteFour={region.eliteFour} regionName={region.name} />}
@@ -317,8 +315,8 @@ function SummaryPill({ label, value, percent = 0 }: { label: string; value: stri
   return <div className="summary-pill"><span>{label}</span><strong>{value}</strong><div className="summary-pill-bar"><i style={{ width: `${percent}%` }} /></div></div>;
 }
 
-function LocationsView(props: { query: string; setQuery: (value: string) => void; version: VersionFilter; setVersion: (value: VersionFilter) => void; time: TimeFilter; setTime: (value: TimeFilter) => void; status: 'all' | 'open' | 'complete'; setStatus: (value: 'all' | 'open' | 'complete') => void; expanded: string | null; setExpanded: (value: string | null) => void; progress: ProgressState; theme: ThemeMode; toggleEncounter: (encounter: Encounter) => void; viewMode: 'map' | 'list' }) {
-  const { query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter, viewMode } = props;
+function LocationsView(props: { query: string; setQuery: (value: string) => void; version: VersionFilter; setVersion: (value: VersionFilter) => void; time: TimeFilter; setTime: (value: TimeFilter) => void; status: 'all' | 'open' | 'complete'; setStatus: (value: 'all' | 'open' | 'complete') => void; expanded: string | null; setExpanded: (value: string | null) => void; progress: ProgressState; theme: ThemeMode; toggleEncounter: (encounter: Encounter) => void; viewMode: 'map' | 'list'; locationsList: Location[]; mapId: 'sinnoh' | 'johto' }) {
+  const { query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter, viewMode, locationsList, mapId } = props;
   const [closing, setClosing] = useState<string | null>(null);
   const [locationColumns, setLocationColumns] = useState(() => getLocationGridColumns(window.innerWidth));
   useEffect(() => {
@@ -376,15 +374,27 @@ function LocationsView(props: { query: string; setQuery: (value: string) => void
     {viewMode === 'list' && toolbarEl}
     {viewMode === 'map' ? (
       <div className="map-workspace">
-        <SinnohMap
-          allLocations={locations}
-          visibleLocationIds={visibleLocationIds}
-          selectedId={activeMapLocation?.id ?? null}
-          progress={progress}
-          hasActiveFilter={hasActiveFilter}
-          theme={theme}
-          onSelect={handleMapSelect}
-        />
+        {mapId === 'johto' ? (
+          <JohtoMap
+            allLocations={locationsList}
+            visibleLocationIds={visibleLocationIds}
+            selectedId={activeMapLocation?.id ?? null}
+            progress={progress}
+            hasActiveFilter={hasActiveFilter}
+            theme={theme}
+            onSelect={handleMapSelect}
+          />
+        ) : (
+          <SinnohMap
+            allLocations={locationsList}
+            visibleLocationIds={visibleLocationIds}
+            selectedId={activeMapLocation?.id ?? null}
+            progress={progress}
+            hasActiveFilter={hasActiveFilter}
+            theme={theme}
+            onSelect={handleMapSelect}
+          />
+        )}
         <div className="map-side">
           {toolbarEl}
           {activeMapLocation && (
@@ -626,7 +636,26 @@ function LeagueView({ progress, onToggle, gymLeaders, eliteFour, regionName }: {
   const gymDone = gymLeaders.filter((member) => progress.gymLeadersCompleted[member.id]).length;
   const eliteDone = eliteFour.filter((member) => progress.eliteFourCompleted[member.id]).length;
   const totalLeague = gymLeaders.length + eliteFour.length;
-  return <div className="league-view"><div className="league-overview"><div className="league-overview-copy"><span className="league-overview-label">PROGRESSO DA LIGA</span><strong>{gymDone + eliteDone}/{totalLeague} batalhas registradas</strong><div className="league-overview-bar"><span style={{ width: `${Math.round(((gymDone + eliteDone) / totalLeague) * 100)}%` }} /></div></div><BadgeShelf state={progress.gymLeadersCompleted} gymLeaders={gymLeaders} regionName={regionName} /></div><LeagueSection title="Líderes de Ginásio" icon={<LeagueBadgeIcon size={17} />} count={`${gymDone}/${gymLeaders.length}`} items={gymLeaders} state={progress.gymLeadersCompleted} onToggle={onToggle} /><LeagueSection title="Elite Four" icon={<Trophy size={17} />} count={`${eliteDone}/${eliteFour.length}`} items={eliteFour} state={progress.eliteFourCompleted} onToggle={onToggle} /></div>;
+  const isDualRegion = gymLeaders.length === 16;
+  const johtoGyms = isDualRegion ? gymLeaders.slice(0, 8) : gymLeaders;
+  const kantoGyms = isDualRegion ? gymLeaders.slice(8) : [];
+  const johtoDone = johtoGyms.filter((m) => progress.gymLeadersCompleted[m.id]).length;
+  const kantoDone = kantoGyms.filter((m) => progress.gymLeadersCompleted[m.id]).length;
+  return (
+    <div className="league-view">
+      <div className="league-overview">
+        <div className="league-overview-copy">
+          <span className="league-overview-label">PROGRESSO DA LIGA</span>
+          <strong>{gymDone + eliteDone}/{totalLeague} batalhas registradas</strong>
+          <div className="league-overview-bar"><span style={{ width: `${Math.round(((gymDone + eliteDone) / totalLeague) * 100)}%` }} /></div>
+        </div>
+        <BadgeShelf state={progress.gymLeadersCompleted} gymLeaders={gymLeaders} regionName={regionName} />
+      </div>
+      <LeagueSection title={isDualRegion ? 'Ginásios de Johto' : 'Líderes de Ginásio'} icon={<LeagueBadgeIcon size={17} />} count={`${johtoDone}/${johtoGyms.length}`} items={johtoGyms} state={progress.gymLeadersCompleted} onToggle={onToggle} />
+      {isDualRegion && <LeagueSection title="Ginásios de Kanto" icon={<LeagueBadgeIcon size={17} />} count={`${kantoDone}/${kantoGyms.length}`} items={kantoGyms} state={progress.gymLeadersCompleted} onToggle={onToggle} />}
+      <LeagueSection title="Elite Four" icon={<Trophy size={17} />} count={`${eliteDone}/${eliteFour.length}`} items={eliteFour} state={progress.eliteFourCompleted} onToggle={onToggle} />
+    </div>
+  );
 }
 
 function BadgeShelf({ state, gymLeaders, regionName }: { state: Record<string, boolean>; gymLeaders: LeagueMember[]; regionName: string }) {
