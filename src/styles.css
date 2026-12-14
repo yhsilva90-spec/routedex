@@ -3192,3 +3192,18 @@ h1 {
   .dex-grid { grid-template-columns: 1fr; gap: 10px; }
   .dex-card { min-height: 78px; padding: 10px 12px; gap: 10px; }
 }
+.game-switcher {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  background: rgba(15, 23, 36, 0.45);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.game-switcher option {
+  background: #131d2b;
+  color: #e9eef6;
+}

@@ -17,11 +17,11 @@ import { getPokemonTypeTone } from './domain/typeVisuals';
 import { loadStoredProgress, requestPersistentBrowserStorage, saveStoredProgress } from './domain/storage';
 import { cycleThemePreference, getLegendaryTheme, loadThemePreference, resolveTheme, saveThemePreference, type ThemeMode, type ThemePreference } from './domain/theme';
 import { CaveIcon, CityIcon, ChecklistIcon, CompassIcon, DialgaCrestIcon, DungeonIcon, FishingEncounterIcon, ForestIcon, GrassEncounterIcon, IslandIcon, LeagueBadgeIcon, MapAtlasIcon, PalkiaCrestIcon, ParkIcon, PokedexIcon, RadarEncounterIcon, RoutePathIcon, SurfEncounterIcon, SwarmEncounterIcon, TmScrollIcon, WaterIcon } from './ui/icons';
-import { defaultRegion as region } from './data/regions';
+import { getRegion, regions } from './data/regions';
 import { SinnohMap, SinnohMapDock } from './ui/SinnohMap';
 import { evolutionMethods } from './data/evolutionMethods';
+import { buildHashRoute, parseHashRoute, type GameId, type Tab } from './domain/router';
 
-type Tab = 'locations' | 'sinnoh' | 'national' | 'league' | 'postgame' | 'tms';
 type VersionFilter = GameVersion | 'all';
 type TimeFilter = EncounterTime | 'all';
 
@@ -48,8 +48,23 @@ function loadInitialThemePreference(): ThemePreference {
 }
 
 function App() {
-  const [tab, setTab] = useState<Tab>('locations');
+  const [route, setRoute] = useState(() => parseHashRoute(typeof window !== 'undefined' ? window.location.hash : ''));
+  const { gameId, tab } = route;
+  const region = getRegion(gameId);
+  const navigate = (nextGame: GameId, nextTab: Tab) => {
+    const hash = buildHashRoute(nextGame, nextTab);
+    if (window.location.hash !== hash) window.location.hash = hash;
+    setRoute({ gameId: nextGame, tab: nextTab });
+  };
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseHashRoute(window.location.hash));
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+  useEffect(() => {
+    if (region.mapId !== 'sinnoh' && viewMode === 'map') setViewMode('list');
+  }, [region.mapId, viewMode]);
   const [prefersDark, setPrefersDark] = useState<boolean>(() => Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches));
   const [themePreference, setThemePreference] = useState<ThemePreference>(loadInitialThemePreference);
   const theme: ThemeMode = resolveTheme(themePreference, prefersDark);
@@ -131,7 +146,7 @@ function App() {
   };
 
   const selectTab = (nextTab: Tab) => {
-    setTab(nextTab);
+    navigate(gameId, nextTab);
     if (window.innerWidth <= 900) {
       setSidebarCollapsed(true);
     }
@@ -202,6 +217,11 @@ function App() {
           <div><div className="brand-name">RouteDex</div><div className="brand-subtitle">{region.themeSubtitle[theme]}</div></div>
         </div>
         <div className="topbar-actions">
+          <select className="game-switcher" aria-label="Selecionar jogo" value={gameId} onChange={(e) => navigate(e.target.value as GameId, tab)}>
+            {regions.map((r) => (
+              <option key={r.id} value={r.id}>{r.id === 'bdsp' ? 'BD / SP · Sinnoh' : 'HG / SS · Johto'}</option>
+            ))}
+          </select>
           <button
             type="button"
             data-testid="theme-toggle"
@@ -229,11 +249,11 @@ function App() {
           <div className="sidebar-label">Seu progresso</div>
           <div className="progress-hero"><div className="progress-hero-number">{capturedCount}<span>/493</span></div><div className="progress-bar"><span style={{ width: `${Math.round((capturedCount / 493) * 100)}%` }} /></div><div className="progress-hero-caption">Pokémon capturados</div></div>
           <nav className="nav-list" id="primary-navigation" aria-label="Navegação principal">
-            <NavButton active={tab === 'locations'} onClick={() => selectTab('locations')} icon={<RoutePathIcon size={17} />} label="Localizações" badge={`${locations.length}`} />
-            <NavButton active={tab === 'sinnoh'} onClick={() => selectTab('sinnoh')} icon={<PokedexIcon size={17} />} label="Sinnoh Dex" badge={`${sinnohCaught}/${region.dexTotal}`} />
+            <NavButton active={tab === 'locations'} onClick={() => selectTab('locations')} icon={<RoutePathIcon size={17} />} label="Localizações" badge={`${region.locations.length}`} />
+            <NavButton active={tab === 'sinnoh'} onClick={() => selectTab('sinnoh')} icon={<PokedexIcon size={17} />} label={region.dexName} badge={`${sinnohCaught}/${region.dexTotal}`} />
             <NavButton active={tab === 'national'} onClick={() => selectTab('national')} icon={<PokedexIcon size={17} />} label="National Dex" badge={`${capturedCount}/493`} />
-            <NavButton active={tab === 'league'} onClick={() => selectTab('league')} icon={<LeagueBadgeIcon size={17} />} label="Ginásios" badge={`${gymDone + eliteFourDone}/12`} />
-            <NavButton active={tab === 'postgame'} onClick={() => selectTab('postgame')} icon={<ChecklistIcon size={17} />} label="Pós-jogo" badge={`${postgameDone}/${postgame.length}`} />
+            <NavButton active={tab === 'league'} onClick={() => selectTab('league')} icon={<LeagueBadgeIcon size={17} />} label="Ginásios" badge={`${gymDone + eliteFourDone}/${region.badgeCount + region.eliteFour.length}`} />
+            <NavButton active={tab === 'postgame'} onClick={() => selectTab('postgame')} icon={<ChecklistIcon size={17} />} label="Pós-jogo" badge={`${postgameDone}/${region.postgame.length}`} />
             <NavButton active={tab === 'tms'} onClick={() => selectTab('tms')} icon={<TmScrollIcon size={17} />} label="TM Locations" badge={`${tmDone}/${tms.length}`} />
           </nav>
           <div className="sidebar-note"><Settings2 size={15} /><span>Progresso salvo<br />neste navegador</span></div>
@@ -243,12 +263,14 @@ function App() {
           <div className="page-intro">
             {tab === 'locations' ? (
               <div className="locations-header-meta">
-                <div className="view-mode-switch" role="group" aria-label="Modo de visualização das localizações">
-                  <button type="button" data-testid="view-mode-map" className={`view-mode-btn ${viewMode === 'map' ? 'active' : ''}`} aria-pressed={viewMode === 'map'} onClick={() => setViewMode('map')}><MapIcon size={14} /> Mapa</button>
-                  <button type="button" data-testid="view-mode-list" className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><LayoutList size={14} /> Lista</button>
-                </div>
+                {region.mapId === 'sinnoh' && (
+                  <div className="view-mode-switch" role="group" aria-label="Modo de visualização das localizações">
+                    <button type="button" data-testid="view-mode-map" className={`view-mode-btn ${viewMode === 'map' ? 'active' : ''}`} aria-pressed={viewMode === 'map'} onClick={() => setViewMode('map')}><MapIcon size={14} /> Mapa</button>
+                    <button type="button" data-testid="view-mode-list" className={`view-mode-btn ${viewMode === 'list' ? 'active' : ''}`} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><LayoutList size={14} /> Lista</button>
+                  </div>
+                )}
                 <div className="locations-subbar-meta">
-                  <div className="location-count">{locations.length} localidades · checks compartilhados globalmente</div>
+                  <div className="location-count">{region.locations.length} localidades · checks compartilhados globalmente</div>
                   <div className="time-legend"><span><Sunrise size={13} /> manhã</span><span><Sun size={13} /> dia</span><span><Moon size={13} /> noite</span><span><CircleHelp size={13} /> não confirmado</span></div>
                 </div>
               </div>
@@ -256,17 +278,17 @@ function App() {
               <div><div className="eyebrow">CADERNETA DE PROGRESSO</div><h1>{tabTitle(tab)}</h1><p>{tabDescription(tab)}</p></div>
             )}
             <div className="summary-pills">
-              <SummaryPill label="Sinnoh" value={`${sinnohCaught}/${region.dexTotal}`} percent={Math.round((sinnohCaught / region.dexTotal) * 100)} />
-              <SummaryPill label="Liga" value={`${gymDone + eliteFourDone}/12`} percent={Math.round(((gymDone + eliteFourDone) / 12) * 100)} />
-              <SummaryPill label="Pós-jogo" value={`${postgameDone}/${postgame.length}`} percent={Math.round((postgameDone / postgame.length) * 100)} />
+              <SummaryPill label={region.name} value={`${sinnohCaught}/${region.dexTotal}`} percent={Math.round((sinnohCaught / region.dexTotal) * 100)} />
+              <SummaryPill label="Liga" value={`${gymDone + eliteFourDone}/${region.badgeCount + region.eliteFour.length}`} percent={Math.round(((gymDone + eliteFourDone) / (region.badgeCount + region.eliteFour.length)) * 100)} />
+              <SummaryPill label="Pós-jogo" value={`${postgameDone}/${region.postgame.length}`} percent={Math.round((postgameDone / region.postgame.length) * 100)} />
               <SummaryPill label="TMs" value={`${tmDone}/${tms.length}`} percent={Math.round((tmDone / tms.length) * 100)} />
             </div>
           </div>
           {tab === 'locations' && <LocationsView {...{ query, setQuery, version, setVersion, time, setTime, status, setStatus, expanded, setExpanded, progress, theme, toggleEncounter, viewMode }} />}
-          {tab === 'sinnoh' && <DexView items={region.regionalPokemon} progress={progress} onToggle={toggleEncounter} title="Sinnoh" />}
+          {tab === 'sinnoh' && <DexView items={region.regionalPokemon} progress={progress} onToggle={toggleEncounter} title={region.name} />}
           {tab === 'national' && <DexView items={pokemon} progress={progress} onToggle={toggleEncounter} title="National" />}
-          {tab === 'league' && <LeagueView progress={progress} onToggle={toggleLeagueTask} />}
-          {tab === 'postgame' && <ChecklistView items={postgame} state={progress.postgameCompleted} onToggle={(id) => toggleTask('postgameCompleted', id)} />}
+          {tab === 'league' && <LeagueView progress={progress} onToggle={toggleLeagueTask} gymLeaders={region.gymLeaders} eliteFour={region.eliteFour} regionName={region.name} />}
+          {tab === 'postgame' && <ChecklistView items={region.postgame} state={progress.postgameCompleted} onToggle={(id) => toggleTask('postgameCompleted', id)} />}
           {tab === 'tms' && <TMView state={progress.collectedTMs} onToggle={(id) => toggleTask('collectedTMs', id)} />}
         </main>
       </div>
@@ -600,14 +622,15 @@ function TMView({ state, onToggle }: { state: Record<number, boolean>; onToggle:
   );
 }
 
-function LeagueView({ progress, onToggle }: { progress: ProgressState; onToggle: (member: LeagueMember) => void }) {
+function LeagueView({ progress, onToggle, gymLeaders, eliteFour, regionName }: { progress: ProgressState; onToggle: (member: LeagueMember) => void; gymLeaders: LeagueMember[]; eliteFour: LeagueMember[]; regionName: string }) {
   const gymDone = gymLeaders.filter((member) => progress.gymLeadersCompleted[member.id]).length;
   const eliteDone = eliteFour.filter((member) => progress.eliteFourCompleted[member.id]).length;
-  return <div className="league-view"><div className="league-overview"><div className="league-overview-copy"><span className="league-overview-label">PROGRESSO DA LIGA</span><strong>{gymDone + eliteDone}/12 batalhas registradas</strong><div className="league-overview-bar"><span style={{ width: `${Math.round(((gymDone + eliteDone) / 12) * 100)}%` }} /></div></div><BadgeShelf state={progress.gymLeadersCompleted} /></div><LeagueSection title="Líderes de Ginásio" icon={<LeagueBadgeIcon size={17} />} count={`${gymDone}/8`} items={gymLeaders} state={progress.gymLeadersCompleted} onToggle={onToggle} /><LeagueSection title="Elite Four" icon={<Trophy size={17} />} count={`${eliteDone}/4`} items={eliteFour} state={progress.eliteFourCompleted} onToggle={onToggle} /></div>;
+  const totalLeague = gymLeaders.length + eliteFour.length;
+  return <div className="league-view"><div className="league-overview"><div className="league-overview-copy"><span className="league-overview-label">PROGRESSO DA LIGA</span><strong>{gymDone + eliteDone}/{totalLeague} batalhas registradas</strong><div className="league-overview-bar"><span style={{ width: `${Math.round(((gymDone + eliteDone) / totalLeague) * 100)}%` }} /></div></div><BadgeShelf state={progress.gymLeadersCompleted} gymLeaders={gymLeaders} regionName={regionName} /></div><LeagueSection title="Líderes de Ginásio" icon={<LeagueBadgeIcon size={17} />} count={`${gymDone}/${gymLeaders.length}`} items={gymLeaders} state={progress.gymLeadersCompleted} onToggle={onToggle} /><LeagueSection title="Elite Four" icon={<Trophy size={17} />} count={`${eliteDone}/${eliteFour.length}`} items={eliteFour} state={progress.eliteFourCompleted} onToggle={onToggle} /></div>;
 }
 
-function BadgeShelf({ state }: { state: Record<string, boolean> }) {
-  return <div className="badge-shelf" aria-label={`Coleção de insígnias de ${region.name}`}>{gymLeaders.map((member) => <div className={`badge-slot ${state[member.id] ? 'earned' : ''}`} key={member.id} title={`${member.badgeName}${state[member.id] ? ' · conquistada' : ''}`}><div className="badge-slot-art"><SafeImage src={member.badgeImage} alt="" fallback={String(member.order)} /></div><span>{member.order}</span></div>)}</div>;
+function BadgeShelf({ state, gymLeaders, regionName }: { state: Record<string, boolean>; gymLeaders: LeagueMember[]; regionName: string }) {
+  return <div className="badge-shelf" aria-label={`Coleção de insígnias de ${regionName}`}>{gymLeaders.map((member) => <div className={`badge-slot ${state[member.id] ? 'earned' : ''}`} key={member.id} title={`${member.badgeName}${state[member.id] ? ' · conquistada' : ''}`}><div className="badge-slot-art"><SafeImage src={member.badgeImage} alt="" fallback={String(member.order)} /></div><span>{member.order}</span></div>)}</div>;
 }
 
 function methodIconForLabel(label: string) {

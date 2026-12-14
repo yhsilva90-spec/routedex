@@ -1,16 +1,9 @@
-import type { LeagueMember, Location, Pokemon } from '../domain/types';
-import { eliteFour, gymLeaders, locations, pokemon } from './index';
+import type { ChecklistItem, LeagueMember, Location, Pokemon } from '../domain/types';
+import { eliteFour, gymLeaders, locations, pokemon, postgame } from './index';
+import { hgssEliteFour, hgssGymLeaders, hgssLocations, hgssPostgame } from './hgssData';
 
-/**
- * Registro de regiões. Para adicionar uma região (ex.: Kanto, Johto...):
- *  1. crie os dados da região (locations, líderes, Elite Four) com ids únicos (ex.: prefixo `kanto-`);
- *  2. crie o componente de mapa (hoje só existe `SinnohMap`) e o `mapId` correspondente;
- *  3. registre um novo `RegionConfig` em `regions` abaixo.
- * O progresso (`capturedPokemon`, TMs, etc.) é indexado por ids globais e continua compartilhado
- * entre regiões; ids de líderes/locais precisam apenas ser únicos entre regiões.
- */
 export interface RegionConfig {
-  id: string;
+  id: 'bdsp' | 'hgss';
   name: string;
   /** Jogos cobertos (rótulo exibido na interface). */
   games: string;
@@ -22,15 +15,16 @@ export interface RegionConfig {
   locations: Location[];
   gymLeaders: LeagueMember[];
   eliteFour: LeagueMember[];
+  postgame: ChecklistItem[];
   /** Pokémon que pertencem à dex regional, ordenados pelo número regional. */
   regionalPokemon: Pokemon[];
   /** Identificador do componente de mapa a usar. */
-  mapId: 'sinnoh';
+  mapId: 'sinnoh' | 'johto';
   themeSubtitle: { light: string; dark: string };
 }
 
 export const sinnohRegion: RegionConfig = {
-  id: 'sinnoh',
+  id: 'bdsp',
   name: 'Sinnoh',
   games: 'Brilliant Diamond / Shining Pearl',
   dexName: 'Sinnoh Dex',
@@ -39,11 +33,28 @@ export const sinnohRegion: RegionConfig = {
   locations,
   gymLeaders,
   eliteFour,
+  postgame,
   regionalPokemon: pokemon.filter((item) => item.sinnohNumber).sort((a, b) => (a.sinnohNumber ?? 999) - (b.sinnohNumber ?? 999)),
   mapId: 'sinnoh',
   themeSubtitle: { light: 'Sinnoh · Edição Palkia', dark: 'Sinnoh · Edição Dialga' },
 };
 
-export const regions: RegionConfig[] = [sinnohRegion];
+export const johtoRegion: RegionConfig = {
+  id: 'hgss',
+  name: 'Johto / Kanto',
+  games: 'HeartGold / SoulSilver',
+  dexName: 'Johto Dex',
+  dexTotal: 256,
+  badgeCount: 16,
+  locations: hgssLocations,
+  gymLeaders: hgssGymLeaders,
+  eliteFour: hgssEliteFour,
+  postgame: hgssPostgame,
+  regionalPokemon: pokemon.filter((item) => item.id <= 251),
+  mapId: 'johto',
+  themeSubtitle: { light: 'Johto · HeartGold', dark: 'Johto · SoulSilver' },
+};
+
+export const regions: RegionConfig[] = [sinnohRegion, johtoRegion];
 export const defaultRegion = sinnohRegion;
 export const getRegion = (id: string) => regions.find((region) => region.id === id) ?? defaultRegion;
